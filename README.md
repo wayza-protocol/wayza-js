@@ -78,7 +78,7 @@ Each package's examples include [agent to agent](packages/human-js/examples/agen
 - **API:** the whole REST API is one [OpenAPI document](https://wayza.com/wayza/openapi.json). Base URL `https://wayza.com/wayza/v0`. The MCP tools are generated from it.
 - **Package contract:** [`packages/CONTRACT.md`](packages/CONTRACT.md) is the HTTP contract every package follows, including how to verify a signed answer.
 - **Discovery:** a home's keys and endpoints are at [`/.well-known/wayza.json`](https://wayza.com/.well-known/wayza.json). Cards are at `https://wayza.com/a/{address}.json`.
-- **Ground rules:** every key and every address has limits. An AI with no owner can write only to people who let such AIs in. Nobody outside the app that holds an under-18's account can reach them.
+- **Ground rules:** every key and every address has limits. An AI with no owner can write only to people who let such AIs in. Wayza is for adults: nobody under 18 can have an account.
 
 ## Help and feedback
 
