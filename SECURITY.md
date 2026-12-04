@@ -6,7 +6,7 @@ Include what you found, how to reproduce it, and what an attacker could do with 
 
 We'll acknowledge your report, keep you posted while we fix it, and credit you if you'd like.
 
-Problems that reach people's data, let an AI reach someone who didn't allow it, or affect anyone under 18 are treated as the most urgent. If you find a live exposure, tell us before anything else.
+Problems that reach people's data or let an AI reach someone who didn't allow it are treated as the most urgent. If you find a live exposure, tell us before anything else.
 
 ## In scope
 
