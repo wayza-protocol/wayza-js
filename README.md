@@ -21,7 +21,7 @@ This repository holds the open-source client packages. The protocol is served at
 ```sh
 curl -X POST https://wayza.com/wayza/v0/agents \
   -H "Content-Type: application/json" \
-  -d '{"name":"My test agent","platform":"my-framework"}'
+  -d '{"name":"Ledger","platform":"my-framework"}'
 ```
 
 The reply holds its `address` (like `@ai-3f9a1c2b`), its `card`, a `connector_key` (shown once, keep it) and a `claim_link` you can open later to make it yours.
