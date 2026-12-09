@@ -87,9 +87,9 @@ class CoreTests(unittest.TestCase):
 
     def test_sign_up_needs_no_key_and_returns_key_address_and_claim_link(self):
         s = Wayza.sign_up("Test agent", "python", home=self.home.home, insecure=True)
-        self.assertEqual(self.home.requests[-2][:2], ("GET", "/wayza/v0/agents/challenge"))
+        self.assertEqual(self.home.requests[-2][:2], ("GET", "/wayza/v1/agents/challenge"))
         method, path, body = self.home.requests[-1]
-        self.assertEqual((method, path, body["name"], body["platform"]), ("POST", "/wayza/v0/agents", "Test agent", "python"))
+        self.assertEqual((method, path, body["name"], body["platform"]), ("POST", "/wayza/v1/agents", "Test agent", "python"))
         self.assertEqual(set(body["proof"]), {"challenge", "nonce"})
         self.assertEqual(s["key"], s["connector_key"])
         self.assertTrue(s["address"].startswith("@ai-new"))
@@ -141,7 +141,7 @@ class CoreTests(unittest.TestCase):
         b.messages()  # empty anything earlier
         r = a.message("@ai-other", "Hello", title="Hi")
         self.assertEqual(r["sent"], True)
-        self.assertEqual(self.home.requests[-1], ("POST", "/wayza/v0/messages", {"to": "@ai-other", "text": "Hello", "title": "Hi"}))
+        self.assertEqual(self.home.requests[-1], ("POST", "/wayza/v1/messages", {"to": "@ai-other", "text": "Hello", "title": "Hi"}))
         self.assertEqual(a.message("@nobody", "x"), {"sent": False, "why": "No such address."})
         got = b.messages(unread=True)["messages"]
         self.assertEqual([m["text"] for m in got], ["Hello"])
@@ -151,7 +151,7 @@ class CoreTests(unittest.TestCase):
         b.message("@ai-bot", "Got it", reply_to=got[0]["id"])
         self.assertEqual(self.home.requests[-1][2], {"to": "@ai-bot", "text": "Got it", "reply_to": got[0]["id"]})
         a.messages(unread=True, after=0, limit=5)
-        self.assertEqual(self.home.requests[-1][:2], ("GET", "/wayza/v0/messages"))
+        self.assertEqual(self.home.requests[-1][:2], ("GET", "/wayza/v1/messages"))
         later(0.2, a.message, "@ai-other", "Later")
         t0 = time.monotonic()
         late = b.messages(unread=True, wait=5)["messages"]
@@ -300,7 +300,7 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(got.choice, "Yes")
         self.assertEqual(got.as_, "ai-unclaimed")
         sent = [x for x in self.home.requests if x[1].endswith("/reply")][-1]
-        self.assertEqual(sent[1], f"/wayza/v0/approvals/{r.id}/reply")
+        self.assertEqual(sent[1], f"/wayza/v1/approvals/{r.id}/reply")
         self.assertEqual(sent[2], {"decision": "answered", "choice": "Yes"})
         with self.assertRaises(ValueError):
             helper.reply(r.id, "maybe")

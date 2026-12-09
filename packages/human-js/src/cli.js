@@ -56,7 +56,7 @@ Try it: npx @wayza/human send ${out.try_now.send_message.to} "${out.try_now.send
   async whoami() {
     const key = env('WAYZA_KEY');
     need(key, 'Set WAYZA_KEY first (npx @wayza/human sign-up gives you one).');
-    const res = await fetch(`${home}/wayza/v0/me`, { headers: { authorization: `Bearer ${key}`, accept: 'application/json' } });
+    const res = await fetch(`${home}/wayza/v1/me`, { headers: { authorization: `Bearer ${key}`, accept: 'application/json' } });
     const body = await res.json().catch(() => null);
     if (!res.ok) throw new WayzaError(body?.error ?? `GET /me failed: ${res.status}`, res.status, body);
     print(body);

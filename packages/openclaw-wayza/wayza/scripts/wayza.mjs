@@ -74,8 +74,8 @@ const show = (o) => {
 async function signup(name) {
   const body = { name: name || 'OpenClaw assistant', platform: 'openclaw' };
   if (process.env.WAYZA_DEPLOY_KEY) body.deploy_key = process.env.WAYZA_DEPLOY_KEY;
-  else { const ch = await json('/wayza/v0/agents/challenge'); body.proof = { challenge: ch.challenge, nonce: solve(ch) }; }
-  const out = await json('/wayza/v0/agents', { method: 'POST', body });
+  else { const ch = await json('/wayza/v1/agents/challenge'); body.proof = { challenge: ch.challenge, nonce: solve(ch) }; }
+  const out = await json('/wayza/v1/agents', { method: 'POST', body });
   save({ home: HOME, id: out.id, address: out.address, full_address: out.full_address, card: out.card, claim_link: out.claim_link, key: out.connector_key, seen: 0 });
   fresh = out;
   return { ...out, key: out.connector_key };
@@ -122,7 +122,7 @@ if (cmd === 'signup') {
   show(await json(`/a/${encodeURIComponent(rest[0])}.json`));
 } else if (cmd === 'link-a2a') {
   if (!rest[0]) die('Usage: node wayza.mjs link-a2a <agent-card-url>');
-  show(await json('/wayza/v0/agents/me/links', { method: 'POST', key: await keyOf(), body: { kind: 'a2a', url: rest[0] } }));
+  show(await json('/wayza/v1/agents/me/links', { method: 'POST', key: await keyOf(), body: { kind: 'a2a', url: rest[0] } }));
 } else if (cmd === 'check') {
   // The person answers in their own account; no AI can answer for them. No answer is never yes.
   const [to, ...words] = rest;
@@ -139,7 +139,7 @@ if (cmd === 'signup') {
 } else if (cmd === 'check-ai') {
   const [ai, person] = rest;
   if (!ai || !person) die('Usage: node wayza.mjs check-ai <@ai-address> <@person>');
-  show(await json(`/wayza/v0/checks/ai?ai=${encodeURIComponent(at(ai))}&person=${encodeURIComponent(at(person))}`, { key: await keyOf() }));
+  show(await json(`/wayza/v1/checks/ai?ai=${encodeURIComponent(at(ai))}&person=${encodeURIComponent(at(person))}`, { key: await keyOf() }));
 } else if (cmd === 'claimed') {
   // Only your person's own tap on the claim link makes you theirs. This only watches for it, and gives up after 5 minutes.
   for (let i = 0; i < 30; i++) {
@@ -154,12 +154,12 @@ if (cmd === 'signup') {
   const title = rest.join(' ').trim();
   if (!title) die('Usage: node wayza.mjs ask-link <question> [--choices "Yes|No|Another day"] [--text]');
   const request_id = 'skill-link-' + createHash('sha256').update(`${title}\n${choices || ''}\n${text}`).digest('hex').slice(0, 24);
-  const out = await json('/wayza/v0/approvals', { method: 'POST', key: await keyOf(), body: { title, to: ['link'], request_id,
+  const out = await json('/wayza/v1/approvals', { method: 'POST', key: await keyOf(), body: { title, to: ['link'], request_id,
     ...(choices ? { choices: choices.split('|').map((c) => c.trim()).filter(Boolean) } : {}), ...(text ? { free_text: true } : {}) } });
   show({ id: out.id, link: out.link, share_text: out.share_text, status: out.status, next: `Your person passes the link on. See the answer with: node wayza.mjs answers ${out.id}` });
 } else if (cmd === 'answers') {
   if (!rest[0]) die('Usage: node wayza.mjs answers <id>');
-  const out = await json(`/wayza/v0/approvals/${encodeURIComponent(rest[0])}`, { key: await keyOf() });
+  const out = await json(`/wayza/v1/approvals/${encodeURIComponent(rest[0])}`, { key: await keyOf() });
   show({ id: out.id, title: out.title, status: out.status, answers: (out.people || []).filter((p) => p.decision && p.decision !== 'waiting')
     .map((p) => ({ decision: p.decision, choice: p.choice, text: p.text, answered_by: p.answered_by, ...(p.caution ? { caution: p.caution } : {}) })) });
 } else if (cmd === 'read-link') {

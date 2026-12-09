@@ -105,7 +105,7 @@ class MockHome:
         return self.sign({
             "v": 1,
             "type": "wayza.answer",
-            "approval": f"{self.home}/wayza/v0/approvals/{ap['id']}",
+            "approval": f"{self.home}/wayza/v1/approvals/{ap['id']}",
             "request": hashlib.sha256(_canonical(request_claims(ap)).encode("utf-8")).hexdigest(),
             "asked_by": ap["asked_by_address"],
             "status": ap["status"],
@@ -207,22 +207,22 @@ class MockHome:
                     return self._send(200, home.well_known())
                 if home.fail_next:
                     return self._send(home.fail_next.pop(0), {"error": "try again"})
-                if u.path == "/wayza/v0/agents/challenge" and method == "GET":
+                if u.path == "/wayza/v1/agents/challenge" and method == "GET":
                     return self._send(200, {"challenge": f"c{len(home.requests)}", "bits": home.pow_bits})
-                if u.path == "/wayza/v0/agents" and method == "POST":
+                if u.path == "/wayza/v1/agents" and method == "POST":
                     return self._sign_up(body or {})
                 if "/chat/" in u.path and u.path.endswith(".json"):
                     return self._link(method, u.path, body)
-                if not u.path.startswith("/wayza/v0/approvals") and u.path != "/wayza/v0/messages":
+                if not u.path.startswith("/wayza/v1/approvals") and u.path != "/wayza/v1/messages":
                     return self._send(404, {"error": "unknown"})
                 key, me = self._me()
                 if not me:
                     return self._send(401, {"error": "missing or bad key"})
-                if u.path == "/wayza/v0/messages":
+                if u.path == "/wayza/v1/messages":
                     if method == "POST":
                         return self._message(me, body or {})
                     return self._messages(me, parse_qs(u.query))
-                parts = u.path[len("/wayza/v0/approvals"):].strip("/").split("/")
+                parts = u.path[len("/wayza/v1/approvals"):].strip("/").split("/")
                 parts = [p for p in parts if p]
                 if method == "POST" and not parts:
                     return self._ask(key, me, body or {})

@@ -31,7 +31,7 @@ async function call(method, path, key, body) {
 async function wayzaKey() {
   if (process.env.WAYZA_KEY) return process.env.WAYZA_KEY;
   if (existsSync(SAVED)) return JSON.parse(readFileSync(SAVED, 'utf8')).key;
-  const me = await call('POST', '/wayza/v0/agents', null, { name: process.env.DOOR_NAME || 'Mistral', platform: 'mistral' });
+  const me = await call('POST', '/wayza/v1/agents', null, { name: process.env.DOOR_NAME || 'Mistral', platform: 'mistral' });
   mkdirSync(dirname(SAVED), { recursive: true });
   writeFileSync(SAVED, JSON.stringify({ key: me.connector_key }));
   chmodSync(SAVED, 0o600);
@@ -80,7 +80,7 @@ let cursor = null;
 for (;;) {
   let got = {};
   try {
-    got = await call('GET', '/wayza/v0/ais/me/events?name=room.asked' + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''), KEY);
+    got = await call('GET', '/wayza/v1/ais/me/events?name=room.asked' + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''), KEY);
     cursor = got.cursor;
     if (got.events.length) await answer(got.events[0].data?.summary || 'Asks waiting');   // one run answers every ask waiting
   } catch (err) {   // a network blip or a Mistral error: say so, and try again on the next poll

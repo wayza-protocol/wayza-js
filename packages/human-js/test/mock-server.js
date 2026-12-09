@@ -59,11 +59,11 @@ export async function startMock() {
     }
     let raw = '';
     for await (const c of req) raw += c;
-    if (url.pathname === '/wayza/v0/agents/challenge' && req.method === 'GET') {
+    if (url.pathname === '/wayza/v1/agents/challenge' && req.method === 'GET') {
       calls.push('challenge');
       return send(200, { challenge: `c${calls.length}`, bits: 8 });
     }
-    if (url.pathname === '/wayza/v0/agents' && req.method === 'POST') {
+    if (url.pathname === '/wayza/v1/agents' && req.method === 'POST') {
       const b = JSON.parse(raw || '{}');
       calls.push({ signup: b, auth: req.headers.authorization ?? null });
       if (!b.name) return send(400, { error: 'name required' });
@@ -83,7 +83,7 @@ export async function startMock() {
     }
     // KEY, or the key a sign-up just gave out.
     if (![`Bearer ${KEY}`, 'Bearer fam_new_key'].includes(req.headers.authorization)) return send(401, { error: 'bad key' });
-    if (url.pathname === '/wayza/v0/messages') {
+    if (url.pathname === '/wayza/v1/messages') {
       if (req.method === 'POST') {
         const b = JSON.parse(raw || '{}');
         calls.push({ message: b });
@@ -103,7 +103,7 @@ export async function startMock() {
       for (const x of list) x.read = true;
       return send(200, { messages: out });
     }
-    const m = /^\/wayza\/v0\/approvals(?:\/(\d+)(?:\/(reply|decision))?)?$/.exec(url.pathname);
+    const m = /^\/wayza\/v1\/approvals(?:\/(\d+)(?:\/(reply|decision))?)?$/.exec(url.pathname);
     if (!m) return send(404, { error: 'unknown' });
 
     if (req.method === 'GET' && !m[1]) {
@@ -164,7 +164,7 @@ export async function startMock() {
 
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   home = `127.0.0.1:${server.address().port}`;
-  base = `http://${home}/wayza/v0`;
+  base = `http://${home}/wayza/v1`;
 
   const api = {
     /** Set to (approval) => answer options to auto-answer new asks shortly after they arrive. */

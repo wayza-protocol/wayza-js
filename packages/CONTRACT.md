@@ -1,6 +1,6 @@
 # The REST contract the @wayza/human packages use
 
-Base URL: `{home}/wayza/v0`, for example `https://wayza.com/wayza/v0`. Every call sends `Authorization: Bearer <key>`, where the key is the agent's Wayza connector key (`fam_...`) or an OAuth access token.
+Base URL: `{home}/wayza/v1`, for example `https://wayza.com/wayza/v1`. Every call sends `Authorization: Bearer <key>`, where the key is the agent's Wayza connector key (`fam_...`) or an OAuth access token.
 
 ## Ask: POST /approvals
 
@@ -64,7 +64,7 @@ How to tell the outcome: `approved` means yes and `declined` means no. `answered
 ## The signed answer
 
 ```json
-{ "v": 1, "type": "wayza.answer", "approval": "https://wayza.com/wayza/v0/approvals/42",
+{ "v": 1, "type": "wayza.answer", "approval": "https://wayza.com/wayza/v1/approvals/42",
   "request": "<hex sha-256 of the canonical request>", "asked_by": "@ai-1f2e3d4c@wayza.com",
   "status": "approved", "answers": [ { "to": "...", "decision": "...", "choice": null, "text": null,
   "answered_by": "...", "as": "person", "attested": "home", "at": "..." } ], "at": "...", "home": "wayza.com",

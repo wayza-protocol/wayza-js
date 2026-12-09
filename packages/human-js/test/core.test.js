@@ -152,7 +152,7 @@ test('verify: tampered record fails', async () => {
 
 test('verify: approval URL must belong to the signing home', async () => {
   const s = await signed();
-  await assert.rejects(verify({ ...s, approval: 'http://evil.example/wayza/v0/approvals/1' }, { home: mock.url, insecure: true }), /does not belong/);
+  await assert.rejects(verify({ ...s, approval: 'http://evil.example/wayza/v1/approvals/1' }, { home: mock.url, insecure: true }), /does not belong/);
   await assert.rejects(verify({ ...s, home: 'wayza.com' }, { home: mock.url, insecure: true }), /does not belong/);
 });
 
@@ -278,12 +278,12 @@ test('askAsTool marks asks from outside the groups as from a stranger', () => {
 test('byPerson is true only when every answer given came from a person', async () => {
   const { toResult } = await import('../src/index.js');
   const ans = (as, decision = 'approved') => ({ to: 'x', decision, as });
-  const r = (answers) => toResult({ id: 1, status: 'approved' }, { approval: 'https://wayza.com/wayza/v0/approvals/1', status: 'approved', answers });
+  const r = (answers) => toResult({ id: 1, status: 'approved' }, { approval: 'https://wayza.com/wayza/v1/approvals/1', status: 'approved', answers });
   assert.equal(r([ans('person'), ans('email-link')]).byPerson, true);
   assert.equal(r([ans('person'), ans(null, 'waiting')]).byPerson, true);
   assert.equal(r([ans('person'), ans('ai-on-behalf')]).byPerson, false);
   assert.equal(r([ans('ai')]).byPerson, false);
-  await assert.rejects(checkAnswer({ approval: 'https://wayza.com/wayza/v0/approvals/1' }, { id: 1 }), /whole sentOf/);
+  await assert.rejects(checkAnswer({ approval: 'https://wayza.com/wayza/v1/approvals/1' }, { id: 1 }), /whole sentOf/);
 });
 
 test('checked says whether the answer was tied to the ask, not just its signature', async () => {

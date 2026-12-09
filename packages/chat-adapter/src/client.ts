@@ -1,4 +1,4 @@
-// The Wayza REST calls the adapter needs (/wayza/v0), sign-up with a proof of work, and Standard Webhooks checks.
+// The Wayza REST calls the adapter needs (/wayza/v1), sign-up with a proof of work, and Standard Webhooks checks.
 import { createHash, createHmac } from "node:crypto";
 
 export const DEFAULT_HOME = "https://wayza.com";
@@ -153,7 +153,7 @@ export class WayzaClient {
 
   async call<T = any>(method: string, path: string, body?: unknown): Promise<T> {
     const key = await resolve(this.key);
-    const r = await this.fetchFn(`${this.home}/wayza/v0${path}`, {
+    const r = await this.fetchFn(`${this.home}/wayza/v1${path}`, {
       method,
       headers: {
         accept: "application/json",

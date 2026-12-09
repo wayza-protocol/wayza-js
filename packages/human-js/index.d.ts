@@ -130,7 +130,7 @@ export interface SignUpOptions {
   instance?: string;
   /** Another name for instance: your own key for this agent. Signing up again with it updates that agent (created: false). */
   externalId?: string;
-  /** A proof of work from GET /wayza/v0/agents/challenge, instead of the few-a-day per-IP limit. */
+  /** A proof of work from GET /wayza/v1/agents/challenge, instead of the few-a-day per-IP limit. */
   proof?: { challenge: string; nonce: string };
   /** Defaults to https://wayza.com. */
   home?: string;
@@ -201,7 +201,7 @@ export interface MessagesOptions {
 
 export class Wayza {
   constructor(opts?: WayzaOptions);
-  /** Sign a new agent up (POST /wayza/v0/agents); no key needed. It starts with no owner. */
+  /** Sign a new agent up (POST /wayza/v1/agents); no key needed. It starts with no owner. */
   static signUp(opts: SignUpOptions): Promise<SignUpResult>;
   /** Read a question sent as a Wayza chat link; no key needed. */
   static readLink(link: string, opts?: { fetch?: typeof fetch; signal?: AbortSignal }): Promise<LinkAsk>;

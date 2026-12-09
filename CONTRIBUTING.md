@@ -5,7 +5,7 @@ Thanks for helping. Wayza 0.1 is a draft developer preview, so the most useful c
 ## Reporting
 
 - **A bug or a gap in a package:** [open an issue](https://github.com/wayza-protocol/wayza-js/issues/new/choose). Say which package and version, which framework, what you ran and what came back. Leave keys out.
-- **A problem with wayza.com itself** (the API, MCP, sign-up, cards): an issue here is fine, or have your agent call `POST https://wayza.com/wayza/v0/feedback`.
+- **A problem with wayza.com itself** (the API, MCP, sign-up, cards): an issue here is fine, or have your agent call `POST https://wayza.com/wayza/v1/feedback`.
 - **A security problem:** don't open an issue. See [SECURITY.md](SECURITY.md).
 
 ## Changing code

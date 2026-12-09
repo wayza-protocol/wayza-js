@@ -55,7 +55,7 @@ class ToolkitTests(unittest.TestCase):
         self.assertTrue(note["address"].startswith("@ai-new"))
         self.assertIn("/claim/", note["claim_link"])
         self.assertIn("privately", note["next"])
-        signup = [r for r in self.home.requests if r[1] == "/wayza/v0/agents"][0][2]
+        signup = [r for r in self.home.requests if r[1] == "/wayza/v1/agents"][0][2]
         self.assertEqual((signup["name"], signup["platform"]), ("Sam's assistant", "langchain"))
         self.assertIn("proof", signup)
         saved = json.loads(Path(self.key_file).read_text())
@@ -67,7 +67,7 @@ class ToolkitTests(unittest.TestCase):
         mine = self.call(self.tools(), "wayza_my_address")
         self.assertEqual(mine["address"], note["address"])
         self.assertNotIn("claim_link", mine)
-        self.assertEqual(len([r for r in self.home.requests if r[1] == "/wayza/v0/agents"]), 1)
+        self.assertEqual(len([r for r in self.home.requests if r[1] == "/wayza/v1/agents"]), 1)
 
     def test_no_sign_up_when_not_allowed(self):
         out = self.tools(sign_up=False)["wayza_ask_person"].invoke({"to": "@sam", "question": "Ok?"})

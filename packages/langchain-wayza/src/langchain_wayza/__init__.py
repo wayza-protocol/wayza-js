@@ -4,6 +4,6 @@ from ._account import WayzaAccount
 from .toolkit import WayzaToolkit
 from .tools import wayza_tools
 
-__version__ = "0.1.2"
+__version__ = "1.0.0"
 
 __all__ = ["WayzaAccount", "WayzaToolkit", "wayza_tools", "__version__"]

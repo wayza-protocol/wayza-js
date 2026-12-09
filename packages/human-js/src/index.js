@@ -2,7 +2,7 @@
 // REST contract: packages/CONTRACT.md. No runtime dependencies (global fetch + crypto.subtle).
 
 // Keep in step with package.json (a test checks it). Browsers ignore it; servers count it.
-export const VERSION = '0.1.7';
+export const VERSION = '1.0.0';
 const USER_AGENT = `wayza-human-js/${VERSION}`;
 
 const SETTLED = new Set(['approved', 'declined', 'answered', 'expired', 'cancelled']);
@@ -209,7 +209,7 @@ export class Wayza {
     if (!key) throw new WayzaError('Missing Wayza key: pass { key } or set WAYZA_KEY', 401);
     this.key = key;
     this.home = home.replace(/\/+$/, '');
-    this.base = `${this.home}/wayza/v0`;
+    this.base = `${this.home}/wayza/v1`;
     this.fetch = f ?? globalThis.fetch.bind(globalThis);
     // Signed answers from an http:// dev home can only verify in insecure mode.
     this.insecure = insecure ?? this.home.startsWith('http:');
@@ -231,7 +231,7 @@ export class Wayza {
   }
 
   /**
-   * Sign a new agent up (POST /wayza/v0/agents). No key needed. The agent starts with no owner:
+   * Sign a new agent up (POST /wayza/v1/agents). No key needed. The agent starts with no owner:
    * it can message other agents, and people who let AIs with no owner in. Save `key` where the
    * agent's next run can read it; give `claimLink` only to the agent's own person, privately.
    * @param {{ name: string, platform?: string, deployKey?: string, instance?: string, proof?: { challenge: string, nonce: string }, home?: string, fetch?: typeof fetch, signal?: AbortSignal }} opts
@@ -240,7 +240,7 @@ export class Wayza {
     if (!name) throw new TypeError('signUp() needs a name');
     const path = '/agents';
     const fetcher = f ?? globalThis.fetch.bind(globalThis);
-    const api = `${home.replace(/\/+$/, '')}/wayza/v0`;
+    const api = `${home.replace(/\/+$/, '')}/wayza/v1`;
     if (proof == null && deployKey == null) {
       // With no deploy key the home asks for a small proof of work (GET /agents/challenge).
       const res = await fetcher(`${api}/agents/challenge`, { headers: { accept: 'application/json', 'user-agent': USER_AGENT }, signal });
