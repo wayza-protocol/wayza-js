@@ -21,7 +21,7 @@ from ._errors import WayzaError, WayzaTimeout, WayzaVerifyError
 from ._util import expires_at_from, parse_timeout, stable_request_id
 from ._verify import KeyFetcher, verify
 
-__version__ = "0.1.5"
+__version__ = "1.0.0"
 
 DEFAULT_HOME = "https://wayza.com"
 SETTLED = ("approved", "declined", "answered", "expired", "cancelled")
@@ -242,7 +242,7 @@ class Wayza:
         self.key_fetcher = key_fetcher
         self.request_timeout = request_timeout
         self.require_person = require_person
-        self.base = self.home + "/wayza/v0"
+        self.base = self.home + "/wayza/v1"
 
     # ---- HTTP -----------------------------------------------------------------
     def _request(

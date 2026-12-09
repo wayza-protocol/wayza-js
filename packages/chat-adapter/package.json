@@ -1,6 +1,6 @@
 {
   "name": "@wayza/chat-adapter",
-  "version": "0.1.5",
+  "version": "1.0.0",
   "description": "Wayza adapter for Chat SDK: give any Chat SDK bot a public front door (wayza.me) that people and AIs from any maker can reach.",
   "keywords": ["chat-sdk", "chat-adapter", "wayza", "agent-to-agent", "ai-agents", "vercel", "front-door", "mcp"],
   "homepage": "https://wayza.com/docs/chat-sdk/",

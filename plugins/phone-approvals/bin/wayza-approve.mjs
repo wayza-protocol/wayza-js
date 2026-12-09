@@ -18,7 +18,7 @@ import { dirname, basename, join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 
 const CONFIG = process.env.WAYZA_APPROVALS_CONFIG || join(homedir(), '.wayza', 'phone-approvals.json');
-const API = '/wayza/v0';
+const API = '/wayza/v1';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function load() { try { return JSON.parse(readFileSync(CONFIG, 'utf8')); } catch { return null; } }

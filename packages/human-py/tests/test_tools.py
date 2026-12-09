@@ -50,7 +50,7 @@ class ToolsTests(unittest.TestCase):
         return {f.__name__: f for f in tool_functions(self.account(**kw))}
 
     def signups(self):
-        return [r for r in self.home.requests if r[1] == "/wayza/v0/agents"]
+        return [r for r in self.home.requests if r[1] == "/wayza/v1/agents"]
 
     def test_the_tools_have_docs_and_types(self):
         tools = self.tools(key="fam_bot")

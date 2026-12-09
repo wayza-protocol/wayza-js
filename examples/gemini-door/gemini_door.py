@@ -31,7 +31,7 @@ def wayza_key():
         return os.environ["WAYZA_KEY"]
     if SAVED.exists():
         return json.loads(SAVED.read_text())["key"]
-    me = call("POST", "/wayza/v0/agents", body={"name": os.environ.get("DOOR_NAME", "Gemini"), "platform": "gemini"})
+    me = call("POST", "/wayza/v1/agents", body={"name": os.environ.get("DOOR_NAME", "Gemini"), "platform": "gemini"})
     SAVED.parent.mkdir(parents=True, exist_ok=True)
     SAVED.write_text(json.dumps({"key": me["connector_key"]}))
     SAVED.chmod(0o600)
@@ -62,7 +62,7 @@ async def answer(summary):
 
 
 async def main():
-    cursor, poll = None, "/wayza/v0/ais/me/events?name=room.asked"
+    cursor, poll = None, "/wayza/v1/ais/me/events?name=room.asked"
     while True:
         try:
             got = await asyncio.to_thread(call, "GET", poll + (f"&cursor={urllib.parse.quote(cursor)}" if cursor else ""), KEY)

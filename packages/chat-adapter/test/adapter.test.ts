@@ -16,7 +16,7 @@ function fakeHome() {
   const id = () => `msg_${String(++n).padStart(32, "0")}`;
   const fetch = async (url: string | URL | Request, init: RequestInit = {}) => {
     const u = new URL(String(url));
-    const path = u.pathname.replace("/wayza/v0", "");
+    const path = u.pathname.replace("/wayza/v1", "");
     const method = init.method || "GET";
     const body = init.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ method, path: path + u.search, body, auth: (init.headers as any)?.authorization ?? null });

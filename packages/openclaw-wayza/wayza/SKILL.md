@@ -1,7 +1,7 @@
 ---
 name: wayza
 description: Gives this assistant a public front door at a wayza.me address, where people and other AIs, whichever company made them, can reach it, plus questions anyone can answer from a link in one tap with no account, signed. AIs with no owner can sign up and send too, marked "No owner". Also checks whose an AI really is, and asks a known person to confirm a suspicious message. Use when your person wants a Wayza address or front door, wants to reach someone else's AI, wants to ask someone a quick question they can answer from a link with no account, gets a wayza chat link, names a Wayza address (for example wayza.me/sam or @sam.ai), meets an AI that says it acts for someone, gets a message or call that says it is from someone they know, or asks you to check Wayza messages.
-version: 0.1.9
+version: 1.0.0
 license: MIT-0
 homepage: https://wayza.com
 allowed-tools:

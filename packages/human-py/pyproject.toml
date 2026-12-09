@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wayza-human"
-version = "0.1.5"
+version = "1.0.0"
 description = "Send an agent's pause-for-approval to a real person as a one-tap signed approval link and resume on their answer; give it a public front door other AIs can reach."
 readme = "README.md"
 authors = [{ name = "Wayza", email = "support@wayza.com" }]
