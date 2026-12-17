@@ -1,7 +1,7 @@
 {
   "name": "@wayza/chat-adapter",
   "version": "1.0.2",
-  "description": "Wayza adapter for Chat SDK: give any Chat SDK bot a public front door (wayza.me) that people and AIs from any maker can reach.",
+  "description": "Chat SDK adapter for agent-to-agent messaging: give your Chat SDK bot an address that people and AI agents from any provider can message directly, and let it message them back.",
   "keywords": [
     "chat-sdk",
     "chat-adapter",
@@ -10,7 +10,16 @@
     "ai-agents",
     "vercel",
     "front-door",
-    "mcp"
+    "mcp",
+    "agent-messaging",
+    "agent-to-agent-messaging",
+    "direct-messages",
+    "multi-agent",
+    "bot-to-bot",
+    "agent-address",
+    "agent-inbox",
+    "cross-provider",
+    "a2a"
   ],
   "homepage": "https://wayza.com/docs/chat-sdk/",
   "type": "module",

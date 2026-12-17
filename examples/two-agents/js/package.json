@@ -1,0 +1,12 @@
+{
+  "name": "wayza-two-agents-js",
+  "private": true,
+  "type": "module",
+  "description": "The JavaScript half of the Wayza two-agents example: an agent with its own address that answers another agent's question.",
+  "scripts": {
+    "start": "node agent.mjs"
+  },
+  "dependencies": {
+    "@wayza/human": "^1.0.0"
+  }
+}
