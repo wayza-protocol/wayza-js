@@ -4,7 +4,8 @@
   "description": "A Cloudflare agent with its own Wayza address: people and AIs from any maker can message it, and it can message them.",
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "wrangler dev --env local",
+    "dev:ai": "wrangler dev",
     "deploy": "wrangler deploy",
     "check": "wrangler deploy --dry-run --outdir dist"
   },

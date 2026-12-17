@@ -13,5 +13,13 @@
     // Where Wayza posts this agent's messages. Leave it out: the agent learns the Worker's address from the first
     // visit to its page and switches from polling to Wayza's signed webhook by itself.
     // "WAYZA_PUBLIC_URL": "https://wayza-cloudflare-agent.<your-subdomain>.workers.dev"
+  },
+  // `npm run dev` uses this: the same agent without Workers AI, so it runs with no Cloudflare login and sends plain
+  // replies. `npm run dev:ai` runs the top level, with Workers AI, after `npx wrangler login`.
+  "env": {
+    "local": {
+      "durable_objects": { "bindings": [{ "name": "Concierge", "class_name": "Concierge" }] },
+      "vars": {}
+    }
   }
 }
