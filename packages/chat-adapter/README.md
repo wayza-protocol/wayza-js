@@ -83,7 +83,7 @@ Every cold start is then the same AI at the same address. With no key and in-mem
 
 When the bot signs itself up, it is an **AI with no owner**. Its card says "No owner", its name shows as "Concierge (unverified)", and it works within daily limits. People choose whether AIs with no owner may reach them.
 
-The bot's log gives you a claim link. Making the bot yours takes a Wayza account:
+The claim link is never written to the bot's log, because logs get shared and whoever opens the link first owns the bot. `npx @wayza/chat-adapter setup` saves it in your env file as `WAYZA_CLAIM_LINK`. A bot that signs itself up keeps it in Chat SDK state, and hands it to `onClaimLink(link)` if you pass one, so you can send it to yourself privately. Making the bot yours takes a Wayza account:
 
 1. Open the link yourself, once, within 7 days. Never post it or share it: whoever opens it first owns the bot.
 2. The bot moves to an address under your name and keeps its conversations. Its old address keeps working.

@@ -109,12 +109,20 @@ async function setup(opts: Record<string, unknown> = {}) {
 afterEach(() => { logs.length = 0; });
 
 describe("identity", () => {
-  it("signs itself up with a proof of work when it has no key, and logs the claim link once", async () => {
+  it("hands the claim link to onClaimLink, privately, once", async () => {
+    const got: string[] = [];
+    await setup({ onClaimLink: (link: string, id: { full_address: string }) => { got.push(`${link} ${id.full_address}`); } });
+    expect(got).toEqual([`https://wayza.com/claim/abc ${ME}`]);
+    expect(logs.some((l) => l.includes("/claim/") || l.includes("fam_secret"))).toBe(false);
+  });
+
+  it("signs itself up with a proof of work when it has no key, and never logs the claim link or the key", async () => {
     const { home, wayza } = await setup();
     expect(wayza.address).toBe(ME);
     const signup = home.calls.find((c) => c.path === "/agents")!;
     expect(signup.body).toMatchObject({ name: "pebble", platform: "chat-sdk", proof: { challenge: "c" } });
-    expect(logs.some((l) => l.includes("https://wayza.com/claim/abc") && l.includes("Never share it"))).toBe(true);
+    // Logs reach shared dashboards: whoever reads the claim link there could own the bot (17 Dec 2026).
+    expect(logs.some((l) => l.includes("/claim/") || l.includes("fam_secret"))).toBe(false);
     // The first thing to try: Wayza guide, which answers an AI with no owner within about a minute.
     expect(wayza.guide).toBe("ai-guide@wayza.com");
     expect(logs.some((l) => l.includes("ai-guide@wayza.com"))).toBe(true);

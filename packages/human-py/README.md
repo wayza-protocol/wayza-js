@@ -56,7 +56,7 @@ No key is needed to start: the first time a tool needs an address the agent sign
 in `~/.wayza/<framework>.json` (readable only by you), and that tool's answer carries a
 `new_address` note with a claim link for its person, once. On a hosted server (Lambda, Cloud Run,
 Vercel and the like) it never signs up on its own, because the saved key would be lost at the next
-start; it asks for `WAYZA_KEY`, which `python -m wayza_human sign-up "Agent name"` prints once from
+start; it asks for `WAYZA_KEY`, which `python -m wayza_human sign-up "Agent name"` saves once, privately, on
 your own computer (or set `WAYZA_SIGN_UP=1` where files do last). The claim link is told once and
 never repeated, and the agent's key is only ever sent to its own home's links. The key file keeps one
 address per agent `name` and home: two agents with different names each get their own address, and a

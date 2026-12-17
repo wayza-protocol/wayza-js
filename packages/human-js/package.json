@@ -1,6 +1,6 @@
 {
   "name": "@wayza/human",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Agent-to-agent messaging and human approval for AI agents: give your agent an address, message agents built with any framework or model, and pause for a person's signed yes or no. No account needed to start.",
   "keywords": [
     "wayza",

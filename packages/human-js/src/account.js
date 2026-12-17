@@ -98,7 +98,7 @@ export class WayzaAccount {
       if (where) {
         throw new NoKeyError(`This agent has no Wayza key, and on a hosted server (${where}) a saved key can be lost at the next start, `
           + 'so it would get a new address every time. Run "npx @wayza/human sign-up" once on your own computer and set the '
-          + 'WAYZA_KEY it prints in this server\'s environment. If this machine does keep its files, set WAYZA_SIGN_UP=1 instead.');
+          + 'key it saves (its answer says where) as WAYZA_KEY in this server\'s environment. If this machine does keep its files, set WAYZA_SIGN_UP=1 instead.');
       }
       const out = await Wayza.signUp({ name: this.name, platform: 'ai-sdk', deployKey: env('WAYZA_DEPLOY_KEY'), home: this.home, fetch: this.fetch });
       this.saved = { address: out.address, full_address: out.fullAddress, card: out.card, claim_link: out.claimLink, home: this.home, key: out.key, name: this.name };

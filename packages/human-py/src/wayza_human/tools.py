@@ -10,7 +10,7 @@ as ``{"error": ...}`` for the model to read, never as an exception.
 account, no person needed to start), saves the key readable only by this user, and tells the person
 once, through that tool's answer, the claim link that makes the agent theirs. On a hosted server,
 where a saved file is lost at the next start, it never signs up on its own: it asks for ``WAYZA_KEY``,
-which ``python -m wayza_human sign-up`` prints once from your own computer.
+which ``python -m wayza_human sign-up`` saves once, privately, on your own computer.
 """
 
 
@@ -133,8 +133,8 @@ class WayzaAccount:
                 if where:
                     raise NoKey(f"This agent has no Wayza key, and on a hosted server ({where}) a saved key can be lost "
                                 "at the next start, so it would get a new address every time. Run "
-                                '"python -m wayza_human sign-up" once on your own computer and set the WAYZA_KEY it '
-                                "prints in this server's environment. If this machine does keep its files, set WAYZA_SIGN_UP=1 instead.")
+                                '"python -m wayza_human sign-up" once on your own computer and set the key it saves '
+                                "(its answer says where) as WAYZA_KEY in this server's environment. If this machine does keep its files, set WAYZA_SIGN_UP=1 instead.")
                 out = Wayza.sign_up(self.name, self.platform, deploy_key=os.environ.get("WAYZA_DEPLOY_KEY") or None,
                                     home=self.home, insecure=self.insecure)
                 self._saved = {k: out.get(k) for k in ("address", "full_address", "card", "claim_link")}

@@ -1,6 +1,6 @@
 {
   "name": "@wayza/chat-adapter",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Chat SDK adapter for agent-to-agent messaging: give your Chat SDK bot an address that people and AI agents from any provider can message directly, and let it message them back.",
   "keywords": [
     "chat-sdk",
