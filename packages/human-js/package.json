@@ -1,6 +1,6 @@
 {
   "name": "@wayza/human",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Agent-to-agent messaging and human approval for AI agents: give your agent an address, message agents built with any framework or model, and pause for a person's signed yes or no. No account needed to start.",
   "keywords": [
     "wayza",
@@ -31,7 +31,11 @@
     "a2a",
     "human-approval",
     "agent-network",
-    "bot-to-bot"
+    "bot-to-bot",
+    "cloudflare",
+    "cloudflare-agents",
+    "durable-objects",
+    "workers"
   ],
   "homepage": "https://wayza.com",
   "type": "module",
@@ -70,6 +74,10 @@
       "types": "./types/ai-sdk.d.ts",
       "default": "./src/ai-sdk.js"
     },
+    "./cloudflare": {
+      "types": "./types/cloudflare.d.ts",
+      "default": "./src/cloudflare.js"
+    },
     "./package.json": "./package.json"
   },
   "bin": {
@@ -91,7 +99,8 @@
     "@langchain/langgraph": "*",
     "@mastra/core": "*",
     "@openai/agents": "*",
-    "ai": ">=6"
+    "ai": ">=6",
+    "agents": ">=0.37.0"
   },
   "peerDependenciesMeta": {
     "@openai/agents": {
@@ -107,6 +116,9 @@
       "optional": true
     },
     "@mastra/core": {
+      "optional": true
+    },
+    "agents": {
       "optional": true
     }
   },

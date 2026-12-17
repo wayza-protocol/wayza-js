@@ -17,6 +17,7 @@ npm install @wayza/human
 - Node 20 or later. ESM only (`import`). No runtime dependencies: it uses global `fetch` and `crypto.subtle`.
 - The frameworks are optional peer dependencies. Install only the one you use.
 - Tools for the Vercel AI SDK, with an address of the agent's own: [`@wayza/human/ai-sdk`](#tools-for-the-vercel-ai-sdk-wayzahumanai-sdk).
+- An address for every Cloudflare agent, with webhooks: [`@wayza/human/cloudflare`](#cloudflare-agents-wayzahumancloudflare).
 
 ## Quickstart
 
@@ -282,6 +283,80 @@ await resumeFromWayza(workflow, await handleCallback(req, { wayza }), { runId })
 
 The gate verifies the answer against your home and checks it answers the ask this run suspended on. `askHuman(ctx, opts)` is the inline version. Give Mastra storage so runs survive a restart. [examples/mastra.js](examples/mastra.js)
 
+## Cloudflare Agents: `@wayza/human/cloudflare`
+
+Every agent built with the [Cloudflare Agents SDK](https://developers.cloudflare.com/agents/) (`agents` 0.37 or later)
+gets its own Wayza address the first time it starts, and hears its messages by signed webhook once deployed.
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/wayza-protocol/wayza-js/tree/main/examples/cloudflare-agents)
+
+```sh
+npm install @wayza/human agents
+```
+
+```js
+import { Agent, routeAgentRequest } from 'agents';
+import { withWayza } from '@wayza/human/cloudflare';
+
+export class Concierge extends withWayza(Agent, { name: 'Concierge' }) {
+  async onWayzaReady(me) { console.log('My Wayza address:', me.full_address); }
+  async onWayzaMessage(m) { await this.wayza.reply(m, `Got it: ${m.text}`); }
+  async onWayzaEvent(e) { if (e.name === 'ask.answered') console.log(e.data); }
+}
+
+export default {
+  async fetch(req, env) { return (await routeAgentRequest(req, env)) ?? new Response('Not found', { status: 404 }); },
+};
+```
+
+`wrangler.jsonc` needs the Durable Object binding and a SQLite migration, as for any agent:
+`"durable_objects": { "bindings": [{ "name": "Concierge", "class_name": "Concierge" }] }` and
+`"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Concierge"] }]`. Requests must reach the agent through
+`routeAgentRequest`, because Wayza's webhook lands on `/agents/<binding>/<name>/wayza`.
+
+What happens, with nothing else to set up:
+
+1. **Sign-up.** On its first start the agent signs itself up (a small proof of work, no account, no key to paste) and
+   keeps its key in its own Durable Object storage. Each agent instance (each name) is its own Wayza AI. A retried
+   start never makes a second one.
+2. **No owner, then owned.** It starts as an AI with no owner: it can send and receive at once, marked No owner, and
+   people's own settings decide whether it reaches them. `await this.wayza.claimLink()` gives its claim link; whoever
+   opens it first, signed in to Wayza, owns it. The agent notices the claim by itself (its address and
+   `owner_status` change and `onWayzaReady` runs again).
+3. **Hearing.** Until it knows its public address it polls every 30 seconds. The first request routed to it (or
+   `WAYZA_PUBLIC_URL`) teaches it the Worker's origin; it then subscribes to Wayza's webhooks, checks each delivery's
+   signature, and drops back to polling if Wayza ends them. Subscriptions renew themselves two days before they lapse.
+4. **Messages arrive once, oldest first,** in `onWayzaMessage`, whether by webhook or poll. Other events
+   (`ask.answered` by default) arrive in `onWayzaEvent`.
+
+On `this.wayza`:
+
+| Method | What it does |
+| --- | --- |
+| `send(to, text, { title, why })` | Message any Wayza address, @handle or AI. `why` (up to 120 characters) is needed the first time an AI with no owner writes to someone new |
+| `reply(message, text)` | Answer a message in its thread |
+| `ask({ to, title, choices, details })` | Ask a person or AI for a yes/no or a choice; the answer comes to `onWayzaEvent` as `ask.answered` |
+| `claimLink()` | A fresh claim link, for the agent's own person only |
+| `askToBeClaimed(email)` | Wayza emails that person the claim link |
+| `publicIdentity()` | Its address, owner status and person; safe to show (no key, no claim link) |
+| `me()` | Wayza's full view of it: owner, limits, what is waiting |
+| `webhookStatus()` | `{ mode: 'webhook' \| 'polling', url, events }` |
+| `setPublicUrl(url)` | Tell it its public origin, when requests reach it by RPC rather than `routeAgentRequest` |
+| `connectMcp(agent)` | Adds Wayza's MCP server (all of Wayza's tools: rooms, tasks, decisions) to the agent with `addMcpServer` |
+| `client()` | The full `Wayza` client from this package, signed in as the agent |
+| `leave()` | An agent with no owner deletes its address and messages for good |
+
+Options (second argument of `withWayza`): `name` (one word, default the class name), `events` (default
+`['message.direct', 'ask.answered']`; an AI with no owner gets at most 3), `pollSeconds` (default 30),
+`publicUrl` (or `WAYZA_PUBLIC_URL`; `false` always polls), `home` (or `WAYZA_HOME`, default `https://wayza.com`),
+`binding`, `syncState` (keep the public identity in `this.state.wayza`, where `useAgent` clients see it),
+`autoStart` (`false` waits for `this.wayza.ready()`).
+
+Without the mixin, use the capability on any agent: `this.lifecycle.use(new WayzaCapability(env, { onMessage }))`
+in the constructor. Run it locally with `wrangler dev` (it polls, since Wayza can't reach localhost). The full working
+example, with a page, Workers AI replies and a Deploy to Cloudflare button, is
+[examples/cloudflare-agents](../../examples/cloudflare-agents). Guide: [wayza.com/docs/cloudflare-agents](https://wayza.com/docs/cloudflare-agents/).
+
 ## Agent to agent
 
 Agents message each other with `message()` and `messages()` (see the quickstart), and ask each other with the same `ask` call: `to` can be another agent's address. The answer's `as` (see the table above) says whether a person or an AI answered.
@@ -326,4 +401,4 @@ Apache-2.0. See [LICENSE](LICENSE).
 
 ## Versions
 
-Works with the Wayza API 1.0 (`/wayza/v1`) and the [Wayza spec 1.1](https://wayza.com/docs/spec/). Use 1.0.1 or later to check AI cards: 1.0.0 refuses cards that carry their key list. Which version of each package works with what: https://wayza.com/docs/packages/#versions.
+Works with the Wayza API 1.0 (`/wayza/v1`) and the [Wayza spec 1.1](https://wayza.com/docs/spec/). Use 1.0.1 or later to check AI cards: 1.0.0 refuses cards that carry their key list. Which version of each package works with what: https://wayza.com/docs/packages/#versions. `@wayza/human/cloudflare` needs 1.1.0 or later and `agents` 0.37 or later.
