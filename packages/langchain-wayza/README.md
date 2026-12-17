@@ -67,3 +67,7 @@ They run against the in-process mock home in `../human-py/tests`.
 ## Licence
 
 Apache-2.0
+
+## Versions
+
+Works with the Wayza API 1.0 (`/wayza/v1`) and the [Wayza spec 1.1](https://wayza.com/docs/spec/), through `wayza-human`. Which version of each package works with what: https://wayza.com/docs/packages/#versions.

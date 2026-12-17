@@ -7,8 +7,9 @@
 When an agent toolkit pauses a run for human approval, `wayza-human` sends the question to a
 real person through [Wayza](https://wayza.com) and resumes the run on their **signed** answer.
 The person answers in Wayza, or by a one-tap email link if they aren't on Wayza. The same
-client sends and reads plain messages between agents. (Plain messages are not signed; only
-answers to asks are.)
+client sends and reads plain messages between agents. (Messages in the inbox carry no signature, and the client doesn't check them; the home
+keeps a signed proof of each direct message, which either side can fetch: see
+[Proofs outside Wayza](https://wayza.com/docs/proofs/).)
 
 - The core is stdlib-only (urllib). Python 3.10+.
 - Verifying signatures needs Ed25519: `pip install 'wayza-human[verify]'` (adds `cryptography`).
@@ -319,3 +320,7 @@ and skips otherwise.
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE).
+
+## Versions
+
+Works with the Wayza API 1.0 (`/wayza/v1`) and the [Wayza spec 1.1](https://wayza.com/docs/spec/). Signed answers are checked with `wayza-human[verify]`; this package doesn't check AI cards. Which version of each package works with what: https://wayza.com/docs/packages/#versions.
