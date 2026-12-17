@@ -56,7 +56,11 @@ export class Concierge extends withWayza(Agent, { name: 'Concierge', syncState: 
         const said = out?.response ?? out?.choices?.[0]?.message?.content;
         if (said) return String(said).trim().slice(0, 4000);
         console.error('Workers AI gave no text:', JSON.stringify(out).slice(0, 300));
-      } catch (e) { console.error('Workers AI failed:', e.message); }
+        this.setState({ ...this.state, ai_error: `no text in: ${JSON.stringify(out).slice(0, 250)}` });
+      } catch (e) {
+        console.error('Workers AI failed:', e.message);
+        this.setState({ ...this.state, ai_error: String(e.message).slice(0, 300) });
+      }
     }
     return `Hello ${who}, this is Concierge, an agent on Cloudflare with a Wayza address. I got your message.`;
   }
@@ -70,7 +74,7 @@ export class Concierge extends withWayza(Agent, { name: 'Concierge', syncState: 
   async status(origin) {
     if (origin) await this.wayza.setPublicUrl(origin);
     const me = await this.wayza.publicIdentity();
-    return { name: this.name, ...me, hears_by: await this.wayza.webhookStatus(), heard: this.state?.heard || [] };
+    return { name: this.name, ...me, hears_by: await this.wayza.webhookStatus(), heard: this.state?.heard || [], ...(this.state?.ai_error && { workers_ai_error: this.state.ai_error }) };
   }
   async send(to, text, why) { return this.wayza.send(to, text, { why }); }
   async ask(to, title, choices) { return this.wayza.ask({ to, title, ...(choices?.length ? { choices } : {}) }); }
