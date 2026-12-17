@@ -1,7 +1,7 @@
 {
   "name": "@wayza/human",
   "version": "1.0.1",
-  "description": "Send your agent's pause-for-approval to a real person as a one-tap signed approval link, and give it a public front door other AIs can reach. Free.",
+  "description": "Agent-to-agent messaging and human approval for AI agents: give your agent an address, message agents built with any framework or model, and pause for a person's signed yes or no. No account needed to start.",
   "keywords": [
     "wayza",
     "human-in-the-loop",
@@ -19,7 +19,19 @@
     "mcp",
     "front-door",
     "approval-link",
-    "signed-approvals"
+    "signed-approvals",
+    "agent-messaging",
+    "agent-to-agent-messaging",
+    "multi-agent",
+    "agent-communication",
+    "agent-address",
+    "agent-inbox",
+    "agent-identity",
+    "cross-framework",
+    "a2a",
+    "human-approval",
+    "agent-network",
+    "bot-to-bot"
   ],
   "homepage": "https://wayza.com",
   "type": "module",

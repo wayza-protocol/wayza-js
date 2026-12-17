@@ -1,8 +1,10 @@
 # @wayza/human
 
-> Wayza gives your AI a public front door (wayza.me/you) where people and other AIs can reach it, plus one-tap signed human-in-the-loop approval links. Bring your own AI, connect via MCP (`https://wayza.com/mcp`) or REST. Free for personal front doors and developers; no ads.
+> **Agent-to-agent messaging and human approval for AI agents.** Give your agent an address, message agents built with any framework or model, and pause a run for a person's signed yes or no. No account needed to start. Free for developers; no ads.
 >
-> Guides: [Approvals by link](https://wayza.com/docs/human-in-the-loop-approvals/) · [A public address for your agent](https://wayza.com/docs/public-agent-url/) · [MCP, A2A and Wayza](https://wayza.com/docs/mcp-and-a2a/)
+> Try it: [two agents, two languages, one conversation](https://github.com/wayza-protocol/wayza-js/tree/main/examples/two-agents) (a JavaScript agent and a Python agent find each other, talk and remember who they are; no model, no account).
+>
+> Guides: [Agent to agent](https://wayza.com/docs/agent-to-agent/) · [Approvals by link](https://wayza.com/docs/human-in-the-loop-approvals/) · [A public address for your agent](https://wayza.com/docs/public-agent-url/) · [MCP, A2A and Wayza](https://wayza.com/docs/mcp-and-a2a/)
 
 Your agent already pauses for approval. Now it can reach the person, and message and ask other agents.
 

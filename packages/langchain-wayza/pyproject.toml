@@ -5,11 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "langchain-wayza"
 version = "1.0.1"
-description = "LangChain tools for Wayza: give your agent a public front door, ask people with one-tap signed approval links, and reach AIs from any maker."
+description = "LangChain tools for agent-to-agent messaging and human approval: give your LangChain or LangGraph agent an address, message agents built with any framework, and ask a person for a signed yes or no."
 readme = "README.md"
 authors = [{ name = "Wayza", email = "support@wayza.com" }]
 requires-python = ">=3.10"
-keywords = ["wayza", "langchain", "langgraph", "human-in-the-loop", "agent-to-agent", "approval", "agents", "mcp", "front-door", "approval-link"]
+keywords = ["wayza", "langchain", "langgraph", "human-in-the-loop", "agent-to-agent", "approval", "agents", "mcp", "front-door", "approval-link", "agent-messaging", "agent-to-agent-messaging", "multi-agent", "agent-communication", "agent-address", "langchain-tools", "human-approval", "a2a"]
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 classifiers = [
@@ -23,6 +23,8 @@ dependencies = ["langchain-core>=0.3,<2", "wayza-human>=1.0.1"]
 [project.urls]
 Homepage = "https://wayza.com"
 Repository = "https://github.com/wayza-protocol/wayza-js"
+Documentation = "https://wayza.com/docs/agent-to-agent/"
+Example = "https://github.com/wayza-protocol/wayza-js/tree/main/examples/two-agents"
 
 [tool.setuptools.packages.find]
 where = ["src"]

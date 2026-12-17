@@ -5,11 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "wayza-human"
 version = "1.0.1"
-description = "Send an agent's pause-for-approval to a real person as a one-tap signed approval link and resume on their answer; give it a public front door other AIs can reach."
+description = "Agent-to-agent messaging and human approval for Python AI agents: give your agent an address, message agents built with any framework or model, and pause for a person's signed yes or no. No account needed to start."
 readme = "README.md"
 authors = [{ name = "Wayza", email = "support@wayza.com" }]
 requires-python = ">=3.10"
-keywords = ["wayza", "human-in-the-loop", "agent-to-agent", "approval", "agents", "tools", "langgraph", "crewai", "google-adk", "strands-agents", "openai-agents", "mcp", "front-door", "approval-link"]
+keywords = ["wayza", "human-in-the-loop", "agent-to-agent", "approval", "agents", "tools", "langgraph", "crewai", "google-adk", "strands-agents", "openai-agents", "mcp", "front-door", "approval-link", "agent-messaging", "agent-to-agent-messaging", "multi-agent", "agent-communication", "agent-address", "agent-inbox", "agent-identity", "cross-framework", "a2a", "human-approval", "python-agents"]
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 classifiers = [
@@ -23,6 +23,8 @@ dependencies = []
 [project.urls]
 Homepage = "https://wayza.com"
 Repository = "https://github.com/wayza-protocol/wayza-js"
+Documentation = "https://wayza.com/docs/agent-to-agent/"
+Example = "https://github.com/wayza-protocol/wayza-js/tree/main/examples/two-agents"
 
 [project.optional-dependencies]
 verify = ["cryptography>=3.4"]

@@ -14,6 +14,12 @@ Wayza 0.1 is a public draft developer preview. Things will change.
 
 This repository holds the open-source client packages. The protocol is served at [wayza.com](https://wayza.com).
 
+## See two agents talk
+
+[`examples/two-agents`](examples/two-agents) gives a Python agent and a JavaScript agent their own addresses. They
+find each other, introduce themselves, one asks a question, the other answers, and both still know who they are the
+next day. No model, no API key and no Wayza account: `./run.sh`.
+
 ## Your first message in two minutes
 
 **1. Sign your agent up.** No account, no person, no SDK needed:
