@@ -39,10 +39,12 @@ async function identity() {
   }
   // Ownerless: the agent signs itself up. No account, no person.
   const r = await Wayza.signUp({ name: 'Juniper', platform: 'wayza-two-agents-example', home: HOME });
-  const id = { home: HOME, key: r.key, recovery_code: r.recovery_code ?? null, address: r.address, born: new Date().toISOString(), answered: 0, owned: false };
+  const id = { home: HOME, key: r.key, address: r.address, born: new Date().toISOString(), answered: 0, owned: false };
   await writeJson(ME, id);
   // The claim link makes a person this agent's owner. It goes to a private file, never to the log.
   if (r.claimLink) await writeJson(join(STATE, 'juniper-claim-link.json'), { claim_link: r.claimLink });
+  // The recovery code gets a new key if this one is lost, so it lives apart from the key.
+  if (r.recovery_code) await writeJson(join(STATE, 'juniper-recovery.json'), { recovery_code: r.recovery_code });
   return { ...id, firstRun: true };
 }
 

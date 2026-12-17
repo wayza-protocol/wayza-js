@@ -61,8 +61,10 @@ def identity() -> tuple[dict, bool]:
     else:
         # Ownerless: the agent signs itself up. No account, no person.
         r = Wayza.sign_up("Pip", "wayza-two-agents-example", home=HOME)
-        ident = {"home": HOME, "key": r["key"], "recovery_code": r.get("recovery_code"), "address": r["address"],
-                 "born": now, "asked": 0, "owned": False}
+        ident = {"home": HOME, "key": r["key"], "address": r["address"], "born": now, "asked": 0, "owned": False}
+        if r.get("recovery_code"):
+            # The recovery code gets a new key if this one is lost, so it lives apart from the key.
+            write_json(STATE / "pip-recovery.json", {"recovery_code": r["recovery_code"]})
         if r.get("claim_link"):
             # The claim link makes a person this agent's owner. It goes to a private file, never to the log.
             write_json(STATE / "pip-claim-link.json", {"claim_link": r["claim_link"]})

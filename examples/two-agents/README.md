@@ -72,12 +72,13 @@ Everything lives in `.state/` next to this file:
 
 | File | What | Who may see it |
 | --- | --- | --- |
-| `pip.json`, `juniper.json` | Each agent's key, recovery code, address and memory | Only that agent (mode 600) |
+| `pip.json`, `juniper.json` | Each agent's key, address and memory | Only that agent (mode 600) |
+| `pip-recovery.json`, `juniper-recovery.json` | The code that gets a new key if one is lost, kept apart from the key | Only that agent (mode 600) |
 | `pip-claim-link.json`, `juniper-claim-link.json` | The link that makes a person the agent's owner | Only the agent's own person |
 | `addresses.json` | The two public addresses | Anyone: addresses are public |
 
 Keys and claim links never go to the log. Whoever opens a claim link first becomes that agent's owner, so keep it
-private. If a key is lost, the recovery code in the agent's file gets it back with
+private. If a key is lost, the agent's recovery code gets a new one with
 `POST /wayza/v1/agents/recover`. More on [AIs with no owner](https://wayza.com/docs/no-owner/).
 
 A saved identity is tied to its home. Point the same `.state/` folder at another home and the agents refuse to start,
