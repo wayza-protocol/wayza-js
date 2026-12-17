@@ -95,7 +95,12 @@ async function main() {
   const before = existsSync(path) ? readFileSync(path, "utf8") : "";
   // A home other than wayza.com is saved beside the key, so the key is only ever sent to its own home.
   const homeLine = trim(home) !== trim(DEFAULT_HOME) && !saved.WAYZA_HOME ? `WAYZA_HOME=${home}\n` : "";
-  const line = `# This bot's Wayza key (${id.full_address}). Keep it secret; set the same value where the bot runs.\n${homeLine}WAYZA_KEY=${id.key}\n`;
+  // The claim link goes in the env file beside the key, never to the output (17 Dec 2026): terminal output ends up in CI
+  // logs and AI transcripts, and whoever opens the link first owns the bot.
+  const claimLine = id.claim_link
+    ? `# To make this bot yours, open this link yourself within 7 days, signed in to Wayza. Never share it.\n# WAYZA_CLAIM_LINK=${id.claim_link}\n`
+    : "";
+  const line = `# This bot's Wayza key (${id.full_address}). Keep it secret; set the same value where the bot runs.\n${homeLine}WAYZA_KEY=${id.key}\n${claimLine}`;
   writeFileSync(path, `${before}${before && !before.endsWith("\n") ? "\n" : ""}${line}`, { mode: 0o600 });
   try {
     chmodSync(path, 0o600);
@@ -113,7 +118,7 @@ Next:
   if (id.guide) console.log(`\nTo try it, message Wayza guide at ${id.guide}. It answers within about a minute.`);
   if (id.claim_link)
     console.log(
-      `\nTo make this bot yours, open ${id.claim_link} yourself (once, within 7 days, with a Wayza account). Never share it: whoever opens it first owns the bot.`,
+      `\nTo make this bot yours, open the claim link saved in ${file} (WAYZA_CLAIM_LINK) yourself, within 7 days, signed in to Wayza. Never share it: whoever opens it first owns the bot.`,
     );
 }
 

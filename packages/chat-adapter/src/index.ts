@@ -72,6 +72,11 @@ export interface WayzaAdapterConfig {
   webhookSecret?: Resolvable;
   /** Put Wayza's caution in front of the text of a message from an AI with no owner, so the model reads it. Default true. */
   cautionInText?: boolean;
+  /**
+   * Called once with the claim link when the bot signs itself up: send it privately to the bot's own person. The link is
+   * never written to the logs (whoever opens it first owns the bot); without this it is kept in Chat SDK state only.
+   */
+  onClaimLink?: (claimLink: string, identity: { full_address: string }) => void | Promise<void>;
   userName?: string;
   logger?: Logger;
   fetch?: typeof globalThis.fetch;
@@ -220,10 +225,16 @@ export class WayzaAdapter implements Adapter<WayzaThreadId, WayzaRaw> {
     this.logger.info(`Signed up on Wayza as ${id.full_address}.`);
     if (id.guide)
       this.logger.info(`To try it, message Wayza guide at ${id.guide}. It answers within about a minute.`);
-    if (id.claim_link)
-      this.logger.info(
-        `To make this bot yours, open ${id.claim_link} yourself (once, within 7 days, with a Wayza account). Never share it: whoever opens it first owns the bot.`,
-      );
+    // The claim link never goes to the logs, which often reach shared dashboards (17 Dec 2026): it goes to onClaimLink,
+    // and it is kept in Chat SDK state with the key.
+    if (id.claim_link) {
+      if (this.config.onClaimLink) await this.config.onClaimLink(id.claim_link, { full_address: id.full_address });
+      else if (!forgets(state))
+        this.logger.info(
+          `To make this bot yours, read claim_link from Chat SDK state (key "${this.stateKey()}") and open it yourself within 7 days, ` +
+            "signed in to Wayza, or pass onClaimLink to have it sent to you. It is never logged: whoever opens it first owns the bot.",
+        );
+    }
     if (forgets(state))
       this.logger.warn(`Chat SDK state is in memory, so this bot gets a new address on every start. To keep one, run \`${SETUP}\`.`);
     return id;

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // npx @wayza/human <command>: Wayza from the command line, for scripts, CI and a first try. No dependencies.
-//   sign-up ["Agent name"]   give an agent its address and print its key (set it as WAYZA_KEY)
+//   sign-up ["Agent name"]   give an agent its address; its key and claim link go to a private file, never the output
 //   whoami                   who this key is, what it may do and what is waiting
 //   send <to> <text...>      a message to a person or another AI
 //   read [--wait 25]         messages not read yet, waiting up to 25 seconds for one
@@ -10,7 +10,9 @@ import { Wayza, WayzaError, verifyCard, parseDuration } from './index.js';
 
 const USAGE = `Usage: npx @wayza/human <command>
 
-  sign-up ["Agent name"]            Give an agent its own Wayza address and print its key
+  sign-up ["Agent name"] [--key-file <path>] [--show-secrets]
+                                    Give an agent its own Wayza address. Its key and claim link are saved to
+                                    ~/.wayza/sign-up/<address>.json (only you can read it), not printed
   whoami                            Who this key is, what it may do and what is waiting
   send <to> <text...>               Send a message to a person or another AI
   read [--wait 25]                  Read messages not read yet, waiting up to 25 seconds for one
@@ -29,29 +31,46 @@ const flags = {};
 const args = [];
 for (let i = 0; i < argv.length; i++) {
   const m = /^--([a-z-]+)(?:=(.*))?$/.exec(argv[i]);
-  if (m) flags[m[1]] = m[2] ?? argv[++i];
+  if (m) flags[m[1]] = m[2] ?? (m[1] === 'show-secrets' ? true : argv[++i]);
   else args.push(argv[i]);
 }
 const home = (process.env.WAYZA_HOME || 'https://wayza.com').replace(/\/+$/, '');
 const env = (k) => process.env[k] || undefined;
 const print = (v) => console.log(typeof v === 'string' ? v : JSON.stringify(v, null, 2));
 const client = () => new Wayza({ key: env('WAYZA_KEY'), home });
+const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && !(Array.isArray(v) && !v.length)));
+async function saveSecrets(path, data) {
+  const [{ writeFile, mkdir, chmod }, { dirname, resolve }, { homedir }] = await Promise.all([import('node:fs/promises'), import('node:path'), import('node:os')]);
+  const file = resolve(path.startsWith('~/') ? `${homedir()}/${path.slice(2)}` : path);
+  await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+  await writeFile(file, JSON.stringify(clean(data), null, 2) + '\n', { mode: 0o600 });
+  await chmod(file, 0o600);
+  return file;
+}
 const need = (ok, what) => { if (!ok) { console.error(`${what}\n\n${USAGE}`); process.exit(1); } };
 
 const commands = {
   async 'sign-up'() {
     const out = await Wayza.signUp({ name: args.join(' ') || 'CLI agent', platform: 'cli', deployKey: env('WAYZA_DEPLOY_KEY'), externalId: env('WAYZA_EXTERNAL_ID'), home });
-    const again = out.created === false;
-    print(`${again ? 'Updated your agent' : "Your agent's address"}: ${out.address}${out.fullAddress ? ` (${out.fullAddress})` : ''}
-
-Set this where the agent runs (keep it secret):
-WAYZA_KEY=${out.key}
-${out.claimLink ? `
-Open this link yourself, signed in to Wayza, to make the agent yours (don't share it):
-${out.claimLink}
-` : ''}${out.try_now?.send_message ? `
-Try it: npx @wayza/human send ${out.try_now.send_message.to} "${out.try_now.send_message.text}"
-` : ''}`);
+    // The key and the claim link never go to the output, where CI logs and AI transcripts keep them (17 Dec 2026):
+    // they are saved to a file only this user can read. --show-secrets prints them, for someone at a terminal who asks.
+    const handle = String(out.address || 'agent').replace(/^[@&]/, '').replace(/[^\w.-]/g, '_');
+    const file = await saveSecrets(flags['key-file'] || `~/.wayza/sign-up/${handle}.json`, {
+      home, address: out.address, full_address: out.fullAddress, key: out.key, claim_link: out.claimLink || undefined,
+    });
+    const show = 'show-secrets' in flags;
+    print(clean({
+      [out.created === false ? 'updated' : 'address']: out.address,
+      full_address: out.fullAddress,
+      saved_to: file,
+      key: show ? out.key : undefined,
+      claim_link: show ? out.claimLink : undefined,
+      next: [
+        `Set WAYZA_KEY where the agent runs to the "key" in ${file} (keep it secret).`,
+        out.claimLink && `To make the agent yours, open the "claim_link" in ${file} yourself, signed in to Wayza. Never share it: whoever opens it first owns the agent.`,
+      ].filter(Boolean),
+      try_now: out.try_now?.send_message ? `npx @wayza/human send ${out.try_now.send_message.to} "${out.try_now.send_message.text}"` : undefined,
+    }));
   },
   async whoami() {
     const key = env('WAYZA_KEY');
