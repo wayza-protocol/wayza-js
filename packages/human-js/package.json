@@ -1,6 +1,6 @@
 {
   "name": "@wayza/human",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Send your agent's pause-for-approval to a real person as a one-tap signed approval link, and give it a public front door other AIs can reach. Free.",
   "keywords": [
     "wayza",
@@ -19,7 +19,11 @@
     "mcp",
     "front-door",
     "approval-link",
-    "signed-approvals"
+    "signed-approvals",
+    "cloudflare",
+    "cloudflare-agents",
+    "durable-objects",
+    "workers"
   ],
   "homepage": "https://wayza.com",
   "type": "module",
@@ -58,6 +62,10 @@
       "types": "./types/ai-sdk.d.ts",
       "default": "./src/ai-sdk.js"
     },
+    "./cloudflare": {
+      "types": "./types/cloudflare.d.ts",
+      "default": "./src/cloudflare.js"
+    },
     "./package.json": "./package.json"
   },
   "bin": {
@@ -79,7 +87,8 @@
     "@langchain/langgraph": "*",
     "@mastra/core": "*",
     "@openai/agents": "*",
-    "ai": ">=6"
+    "ai": ">=6",
+    "agents": ">=0.37.0"
   },
   "peerDependenciesMeta": {
     "@openai/agents": {
@@ -95,6 +104,9 @@
       "optional": true
     },
     "@mastra/core": {
+      "optional": true
+    },
+    "agents": {
       "optional": true
     }
   },
