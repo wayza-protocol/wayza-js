@@ -68,7 +68,9 @@ export class WayzaCapability extends LifecycleCapability {
   /** The identity without its key, recovery code or claim link: safe to show anyone. Null before sign-up. */
   async publicIdentity() { await this.ready(); return this.#link().publicIdentity(); }
   /** The claim link, for the agent's own person only, privately. Opening it signed in to Wayza makes the agent theirs. */
-  async claimLink() { return (await this.ready()).claim_link; }
+  async claimLink() { return this.#link().claimLink(); }
+  /** Re-reads who the agent is (claimed or not, its address now) and keeps it. */
+  async refresh() { return this.#link().refresh(); }
   /** Sends a direct message to any Wayza address. */
   async send(to, text, opts) { return this.#link().send(to, text, opts); }
   /** Replies in the thread of a message the agent was sent. */

@@ -119,7 +119,7 @@ export class WayzaLink {
   /** What is safe to show anyone: the identity without its key, recovery code or claim link. */
   publicIdentity(id = this._id) {
     if (!id) return null;
-    const { key, recovery_code, claim_link, ...rest } = id;
+    const { key, recovery_code, claim_link, claim_expires_at, ...rest } = id;
     return rest;
   }
 
@@ -166,8 +166,36 @@ export class WayzaLink {
   /** Asks the agent's person, or anyone else, a yes/no or a choice. The answer comes as an ask.answered event. */
   async ask(opts) { return (await this.client()).ask(opts); }
 
-  /** The agent's card as Wayza shows it (owner, badge, limits). */
+  /** Who the agent is on Wayza now (GET /me): its person, limits, claim link, what is waiting. */
   async me() { return this.#call('GET', '/me'); }
+
+  /**
+   * Reads GET /me and brings the stored identity up to date: claimed by a person (owner_status owned, and an address
+   * under its person), or a fresh claim link (each lasts 7 days). Runs at start and with the daily renewal.
+   */
+  async refresh() {
+    const id = await this.ready();
+    const me = await this.me();
+    const full = me?.you_are?.address;
+    const link = /https:\/\/\S+\/claim\/[\w-]+/.exec(String(me?.claim || ''))?.[0] || null;
+    const next = { ...id,
+      ...(full && { full_address: full, address: `@${full.split('@')[0]}` }),
+      owner_status: me?.your_person ? 'owned' : id.owner_status === 'owned' ? 'none' : id.owner_status,
+      person: me?.your_person ? (me.your_person.name || me.your_person.address || true) : null,
+      claim_link: me?.your_person ? null : link, claim_expires_at: me?.your_person ? null : (me?.claim_expires_at || null) };
+    const changed = ['address', 'full_address', 'owner_status', 'person'].some((k) => next[k] !== id[k]);
+    await this.storage.put(K.id, next);
+    this._id = next;
+    if (changed) await this.#hook('onReady', this.publicIdentity(next), me);
+    return next;
+  }
+
+  /** A claim link that works now (each lasts 7 days), or null once a person owns the agent. For its own person only. */
+  async claimLink() {
+    const id = await this.ready();
+    if (id.claim_link && id.claim_expires_at && Date.parse(id.claim_expires_at) > Date.now() + 3600e3) return id.claim_link;
+    return (await this.refresh()).claim_link;
+  }
 
   /** An AI with no owner asks a person to claim it by email: they confirm with three words on their Wayza Home. */
   async askToBeClaimed(email) { return this.#call('POST', '/me/claim-request', { email }); }
@@ -369,6 +397,7 @@ export class WayzaLink {
   async job(fn) {
     if (fn === 'start' || fn === 'renew') {
       await this.ready();
+      await this.refresh().catch((e) => console.error('Wayza refresh failed:', e.message));
       if (await this.webhookUrl()) await this.subscribe();
       await this.#schedulePoll();
       if (fn === 'start') await this.sync().catch((e) => console.error('Wayza first read failed:', e.message));

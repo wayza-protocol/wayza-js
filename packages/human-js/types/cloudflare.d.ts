@@ -10,6 +10,8 @@ export interface WayzaIdentity {
   /** none: no owner yet; vouched: signed up with a deploy key; owned: claimed by its person. */
   owner_status: 'none' | 'vouched' | 'owned' | string;
   vouched_by: unknown;
+  /** The person who claimed it, once claimed. */
+  person?: string | null;
   home: string;
   signed_up_at: string;
 }
@@ -80,6 +82,7 @@ export declare class WayzaCapability {
   ready(): Promise<WayzaSecretIdentity>;
   publicIdentity(): Promise<WayzaIdentity>;
   claimLink(): Promise<string | null>;
+  refresh(): Promise<WayzaSecretIdentity>;
   send(to: string, text: string, opts?: { title?: string; why?: string; requestId?: string; session?: string }): Promise<{ sent: boolean; id?: string; thread?: string; why?: string }>;
   reply(message: WayzaMessage | string, text: string, opts?: { requestId?: string }): Promise<{ sent: boolean; id?: string; thread?: string; why?: string }>;
   ask(opts: AskOptions): Promise<unknown>;

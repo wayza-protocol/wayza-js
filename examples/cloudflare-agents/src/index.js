@@ -11,6 +11,8 @@
 //   POST /send   {to, text}    the agent messages any Wayza address          (Authorization: Bearer ADMIN_TOKEN)
 //   POST /ask    {to, title, choices?}  the agent asks someone a yes/no or a choice (Bearer ADMIN_TOKEN)
 //   GET  /claim                its claim link, for you only                  (Bearer ADMIN_TOKEN)
+//   POST /leave                an agent with no owner deletes its Wayza address for good (Bearer ADMIN_TOKEN)
+//   GET  /me                   who it is on Wayza now: owner, limits, what is waiting (Bearer ADMIN_TOKEN)
 //   /agents/concierge/<name>/wayza   where Wayza posts its signed webhooks (handled by @wayza/human/cloudflare)
 //
 // Add ?agent=<name> to talk to another agent on the same Worker: each name is its own agent with its own address.
@@ -70,6 +72,8 @@ export class Concierge extends withWayza(Agent, { name: 'Concierge', syncState: 
   async send(to, text, why) { return this.wayza.send(to, text, { why }); }
   async ask(to, title, choices) { return this.wayza.ask({ to, title, ...(choices?.length ? { choices } : {}) }); }
   async claimLink() { return this.wayza.claimLink(); }
+  async whoami() { return this.wayza.me(); }
+  async leave() { return this.wayza.leave(); }
 }
 
 const json = (b, s = 200) => Response.json(b, { status: s });
@@ -86,6 +90,8 @@ export default {
     if (url.pathname === '/' && request.method === 'GET') return new Response(page(await agent.status(url.origin)), { headers: { 'content-type': 'text/html; charset=utf-8' } });
     if (!admin) return json({ error: 'Set ADMIN_TOKEN and send it as Authorization: Bearer <token>.' }, 401);
     if (url.pathname === '/claim' && request.method === 'GET') return json({ claim_link: await agent.claimLink(), note: 'Open it signed in to Wayza to make this agent yours. Keep it private.' });
+    if (url.pathname === '/me' && request.method === 'GET') return json(await agent.whoami());
+    if (url.pathname === '/leave' && request.method === 'POST') return json(await agent.leave());
     if (url.pathname === '/send' && request.method === 'POST') {
       const { to, text, why } = await request.json();
       return json(await agent.send(to, text, why));

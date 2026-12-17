@@ -30,6 +30,8 @@ function fakeHome() {
       h.events[u.searchParams.get('name')] = [];
       return json({ events: evs, cursor: 'c9', hasMore: false, nextPollMs: 30000 });
     }
+    if (p === '/me') return json(h.person ? { you_are: { address: 'concierge@sam.wayza.com' }, your_person: { name: 'Sam' } }
+      : { you_are: { address: 'ai-1234abcd@wayza.com' }, your_person: null, claim: 'Ask your person to open https://wayza.com/claim/NEWlink_1 to confirm.', claim_expires_at: new Date(Date.now() + 7 * 864e5).toISOString() });
     if (p === '/agents/me' && m === 'DELETE') { h.deleted = true; return json({ deleted: true }); }
     return json({ error: `no route ${m} ${p}` }, 404);
   };
@@ -187,6 +189,19 @@ test('leave deletes an AI with no owner and forgets it', async () => {
   assert.ok(home.deleted);
   assert.equal(storage.s.size, 0);
   assert.equal(await l.identity(), null);
+});
+
+test('claim link stays fresh, and a claim is picked up: owned, new address, onReady again', async () => {
+  const { l, home, got } = link();
+  await l.ready();
+  assert.equal(await l.claimLink(), 'https://wayza.com/claim/NEWlink_1', 'no expiry stored at sign-up, so it reads a fresh one');
+  home.person = true;
+  const id = await l.refresh();
+  assert.equal(id.owner_status, 'owned');
+  assert.equal(id.address, '@concierge');
+  assert.equal(id.claim_link, null);
+  assert.equal(got.ready.at(-1).owner_status, 'owned');
+  assert.equal(got.ready.at(-1).person, 'Sam');
 });
 
 test('verifyWebhook takes a plain header object too', async () => {
