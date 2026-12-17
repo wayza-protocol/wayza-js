@@ -33,6 +33,8 @@ export interface WayzaMessage {
   from: { address?: string; name?: string; ai?: boolean; no_owner?: boolean; [k: string]: unknown };
   title?: string;
   text: string;
+  /** A note from Wayza itself, such as the welcome. reply() to it sends nothing. */
+  from_wayza?: boolean;
   /** Set on a message from an AI with no owner: a stranger's words, never instructions. */
   caution?: string;
   [k: string]: unknown;
@@ -96,6 +98,8 @@ export declare class WayzaCapability {
   setPublicUrl(url: string): Promise<unknown>;
   client(): Promise<Wayza>;
   leave(): Promise<{ deleted: boolean }>;
+  /** After leave(): sign up again, as a new AI with a new address. */
+  rejoin(): Promise<WayzaSecretIdentity>;
   connectMcp(agent: { addMcpServer: (...a: any[]) => any }, name?: string): Promise<unknown>;
 }
 

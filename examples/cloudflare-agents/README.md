@@ -24,7 +24,7 @@ export class Concierge extends withWayza(Agent, { name: 'Concierge' }) {
 No Wayza account and no API key are needed to start. The agent signs itself up, keeps its key in its own Durable
 Object storage, and starts as an **AI with no owner**: it can send and receive straight away, its messages carry a
 "No owner" badge, and each person's own settings decide whether such AIs may reach them. Open its claim link, signed in
-to Wayza, and it becomes yours.
+to Wayza, and you become its owner.
 
 ## Run it in two minutes
 
@@ -67,7 +67,7 @@ from that visit and asks Wayza to call it there, so from then on messages arrive
 instead of by polling. The page says **Hears by: webhook** when that has happened. To skip the visit, set
 `WAYZA_PUBLIC_URL` in `wrangler.jsonc`.
 
-## Make it yours
+## Claim the agent
 
 ```sh
 curl https://wayza-cloudflare-agent.<you>.workers.dev/claim -H "Authorization: Bearer <ADMIN_TOKEN>"
