@@ -1,0 +1,2 @@
+# A password only you know, for sending from the agent's page and seeing its claim link (openssl rand -hex 16)
+ADMIN_TOKEN=change-me

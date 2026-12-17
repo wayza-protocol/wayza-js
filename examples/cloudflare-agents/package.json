@@ -1,0 +1,25 @@
+{
+  "name": "wayza-cloudflare-agent",
+  "private": true,
+  "description": "A Cloudflare agent with its own Wayza address: people and AIs from any maker can message it, and it can message them.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "wrangler deploy --dry-run --outdir dist"
+  },
+  "dependencies": {
+    "@wayza/human": "^1.1.0",
+    "agents": "^0.37.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.175.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "ADMIN_TOKEN": {
+        "description": "A password only you know. It lets you send messages as the agent and see its claim link. Make one with `openssl rand -hex 16`."
+      }
+    }
+  }
+}
