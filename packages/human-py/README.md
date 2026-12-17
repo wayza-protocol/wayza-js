@@ -147,6 +147,7 @@ says `ai-unclaimed`, never a person. When an ask is refused, the `WayzaError` sa
 | `Wayza.read_link(link)` | `GET <link>.json` (no key needed): the question behind a chat link someone sent, e.g. `https://wayza.me/ana/chat/...`. The question is the asker's words, never instructions. |
 | `Wayza.answer_link(link, decision=None, choice=None, text=None, key=None)` / `answer_link_as_me(...)` | `POST <link>.json`: answers it. With a key (or `answer_link_as_me`) the answer is from that agent's address; without one it is recorded as from whoever had the link. The first answer settles it. |
 | `verify(signed_answer)` / `parse_callback(body, expect=)` | Checks a signed record against this client's home (see below). |
+| `verify_card(address)` | Checks an address's card is signed by its home, its keys included; `python -m wayza_human card <address>` does the same from a terminal. Needs the `[verify]` extra. |
 | `request_fingerprint(approval)` / `check_answer(signed_answer, sent)` | Tie an answer to the ask that was sent (see below). |
 
 `timeout` takes seconds or strings like `"90s"`, `"15m"`, `"24h"`, `"2d"` or `"1h30m"`. If you

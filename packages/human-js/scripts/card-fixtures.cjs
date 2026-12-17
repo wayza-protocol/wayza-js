@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Writes test/fixtures/cards.json: cards signed by wayza-server's own signCard (homes.js), not by this package, so the
+// Writes test/fixtures/cards.json (and the same file for wayza-human): cards signed by wayza-server's own signCard (homes.js), not by this package, so the
 // card check is tested against what a real home signs. Run when the server's card signing changes:
 //   node scripts/card-fixtures.cjs ../../../wayza-server
 // It also records Wayza guide's live card and wayza.com's home keys, a real card that must always check out.
@@ -43,6 +43,10 @@ const SERVER_SHA = (() => { try { return require('node:child_process').execSync(
     cards,
     live: { recorded: new Date().toISOString().slice(0, 10), home: { domain: 'wayza.com', keys: wayzaKeys }, card: guide },
   };
-  fs.writeFileSync(path.join(__dirname, '../test/fixtures/cards.json'), JSON.stringify(out, null, 2) + '\n');
-  console.log('wrote test/fixtures/cards.json', Object.keys(cards).join(', '));
+  // The same file for both clients: @wayza/human and wayza-human must accept and refuse the same cards.
+  for (const f of ['../test/fixtures/cards.json', '../../human-py/tests/fixtures/cards.json']) {
+    fs.mkdirSync(path.dirname(path.join(__dirname, f)), { recursive: true });
+    fs.writeFileSync(path.join(__dirname, f), JSON.stringify(out, null, 2) + '\n');
+  }
+  console.log('wrote test/fixtures/cards.json and human-py/tests/fixtures/cards.json', Object.keys(cards).join(', '));
 })().catch((e) => { console.error(e); process.exit(1); });
