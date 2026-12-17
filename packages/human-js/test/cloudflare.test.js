@@ -2,7 +2,7 @@
 // The Lifecycle wrapper itself (cloudflare.js) needs workerd; it is checked live on a deployed Worker (examples/cloudflare-agents).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WayzaLink, verifyWebhook, newWebhookSecret, kebab, wordName } from '../src/cloudflare-core.js';
+import { WayzaLink, verifyWebhook, newWebhookSecret, kebab, wordName, backoff } from '../src/cloudflare-core.js';
 
 const KEY = 'fam_test_key';
 function fakeHome() {
@@ -25,7 +25,7 @@ function fakeHome() {
       return json({ messages: list, cursor: list[0]?.id || after || null });
     }
     if (p === '/ais/me/subscriptions') {
-      if (h.failSubs) return json({ error: 'Too many requests: at most 10 a day for this.' }, 429);
+      if (h.failSubs) { h.refused = (h.refused || 0) + 1; return json({ error: 'Too many requests: at most 10 a day for this.' }, 429); }
       h.subs.push(body); return json({ id: `sub_${h.subs.length}`, refreshBefore: new Date(Date.now() + 7 * 864e5).toISOString(), cursor: 'c0' });
     }
     if (p === '/ais/me/events') {
@@ -207,7 +207,7 @@ test('claim link stays fresh, and a claim is picked up: owned, new address, onRe
   assert.equal(got.ready.at(-1).person, 'Sam');
 });
 
-test('restarts and visits never resubscribe a good webhook; renew does, and a failed renewal keeps the old one', async () => {
+test('restarts and visits never resubscribe a good webhook; a renewal near the end does, and a failed renewal keeps the old one', async () => {
   const { l, home, jobs } = link({}, { WAYZA_PUBLIC_URL: 'https://w.example.workers.dev' });
   await Promise.all([l.job('start'), l.subscribe()]);
   assert.equal(home.subs.length, 2, 'two at once still subscribe once');
@@ -216,14 +216,35 @@ test('restarts and visits never resubscribe a good webhook; renew does, and a fa
   const renewAt = jobs.j.get('wayza:renew').time;
   assert.ok(renewAt > Date.now() + 4.9 * 864e5 && renewAt < Date.now() + 5.1 * 864e5, 'renews two days before refreshBefore');
   home.failSubs = true;
-  await l.job('renew');
+  await l.subscribe({ force: true });
   const s = await l.webhookStatus();
   assert.equal(s.mode, 'webhook', 'a failed renewal keeps the working subscription');
   assert.match(s.events['message.direct'].error, /Too many/);
   home.failSubs = false;
-  await l.job('renew');
+  await l.subscribe({ force: true });
   assert.equal(home.subs.length, 4);
   assert.equal((await l.webhookStatus()).events['message.direct'].error, undefined);
+});
+
+test('a refused sign-up or webhook backs off instead of trying again on every start', async () => {
+  assert.equal(backoff({ status: 429, retryAfter: 600 }), 600e3, "Wayza's Retry-After wins");
+  assert.equal(backoff({ status: 503 }, 1), 5 * 60e3);
+  assert.equal(backoff({ status: 503 }, 3), 20 * 60e3);
+  assert.equal(backoff({ status: 503 }, 20), 6 * 3600e3, 'never more than 6 hours');
+  assert.equal(backoff({ status: 400 }, 1), 6 * 3600e3, 'a refusal waiting will not fix waits the longest');
+  const { l, home, jobs } = link({}, { WAYZA_PUBLIC_URL: 'https://w.example.workers.dev' });
+  home.failSubs = true;
+  await l.job('start');
+  const tried = home.calls?.length;
+  await l.job('start'); await l.job('start'); await l.job('renew');
+  const s = await l.webhookStatus();
+  assert.equal(s.mode, 'polling');
+  assert.ok(Date.parse(s.events['message.direct'].retryAt) > Date.now(), 'waits before the next try');
+  assert.ok(jobs.j.get('wayza:renew').time >= Date.parse(s.events['message.direct'].retryAt) - 1000, 'and the next try is booked then');
+  assert.equal(home.refused, 2, 'two refusals (one per event), not one per start');
+  const at = await l.failed('start', { status: 429, retryAfter: 120 });
+  assert.ok(at > Date.now() + 110e3 && at < Date.now() + 130e3);
+  void tried;
 });
 
 test('verifyWebhook takes a plain header object too', async () => {

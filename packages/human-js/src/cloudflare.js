@@ -57,9 +57,9 @@ export class WayzaCapability extends LifecycleCapability {
 
   async onJob({ job }) { return this.#link().job(job.fn); }
 
-  async onJobError(_ctx, error) {
-    console.error('Wayza job failed:', error?.message || error);
-    return { rescheduleAt: Date.now() + 5 * 60 * 1000 };   // sign-up or subscribe failed: try again in 5 minutes
+  async onJobError({ job }, error) {
+    // A refused sign-up: try again later, as Wayza asked or backing off from 5 minutes to 6 hours, never in a loop.
+    return { rescheduleAt: await this.#link().failed(job?.fn, error) };
   }
 
   // ---- what the agent calls ----

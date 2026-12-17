@@ -11,9 +11,20 @@ export const DEFAULT_EVENTS = ['message.direct', 'ask.answered'];
 // An AI with no owner can hold at most 3 webhooks (https://wayza.com/docs/events/).
 export const MAX_OWNERLESS_WEBHOOKS = 3;
 
-const K = { id: 'wayza:identity', cursor: 'wayza:cursor', hook: 'wayza:webhook', url: 'wayza:public-url', seen: 'wayza:seen', events: 'wayza:event-cursors', signup: 'wayza:signup-request' };
+const K = { id: 'wayza:identity', cursor: 'wayza:cursor', hook: 'wayza:webhook', url: 'wayza:public-url', seen: 'wayza:seen', events: 'wayza:event-cursors', signup: 'wayza:signup-request', failures: 'wayza:failures' };
 const RENEW_MS = 24 * 3600 * 1000;
-const RENEW_EARLY_MS = 2 * 24 * 3600 * 1000;   // renew a subscription once it has less than two days left          // a subscription lasts 7 days unless renewed; renew daily
+const MAX_BACKOFF_MS = 6 * 3600 * 1000;
+/**
+ * How long to wait before trying again after Wayza refused: its Retry-After when it gave one, else 5 minutes doubling
+ * to 6 hours. A refusal that won't change by waiting (a 4xx other than 408 or 429) waits the longest.
+ */
+export function backoff(error, tries = 1) {
+  const s = error?.status || 0;
+  if (error?.retryAfter > 0) return Math.min(error.retryAfter * 1000, 24 * 3600 * 1000);
+  if (s >= 400 && s < 500 && s !== 408 && s !== 429) return MAX_BACKOFF_MS;
+  return Math.min(5 * 60 * 1000 * 2 ** Math.max(0, tries - 1), MAX_BACKOFF_MS);
+}
+const RENEW_EARLY_MS = 2 * 24 * 3600 * 1000;   // a subscription lasts 7 days; renew it once it has less than two days left
 const SAFETY_POLL_MS = 15 * 60 * 1000;       // with a webhook, still look every 15 minutes in case a wake-up was given up on
 const MAX_SKEW_S = 300;
 const SEEN_KEEP = 200;
@@ -136,7 +147,12 @@ export class WayzaLink {
     ...(body ? { body: JSON.stringify(body) } : {}) });
     const text = await r.text();
     let data; try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-    if (!r.ok) throw new WayzaError(data?.error ?? `Wayza ${method} ${path} answered ${r.status}`, r.status, data);
+    if (!r.ok) {
+      const e = new WayzaError(data?.error ?? `Wayza ${method} ${path} answered ${r.status}`, r.status, data);
+      const ra = Number(r.headers.get('retry-after') ?? data?.retry_after ?? data?.retryAfter);
+      if (ra > 0) e.retryAfter = ra;
+      throw e;
+    }
     return data;
   }
 
@@ -313,20 +329,26 @@ export class WayzaLink {
       const good = had?.id && Date.parse(had.refreshBefore) > now;
       if (good && !force && Date.parse(had.refreshBefore) - now > RENEW_EARLY_MS) {
         subs[name] = had;
+      } else if (!good && !force && had?.retryAt && Date.parse(had.retryAt) > now) {
+        subs[name] = had;   // refused lately: wait as Wayza asked rather than spend another try on every start
       } else {
         try {
           const out = await this.#call('POST', '/ais/me/subscriptions', { name, url, secret: hook.secret, ...(cursors[name] && { cursor: cursors[name] }) });
           subs[name] = { id: out.id, refreshBefore: out.refreshBefore };
         } catch (e) {
-          subs[name] = good ? { ...had, error: e.message } : { error: e.message };
+          const tries = (had?.tries || 0) + 1;
+          const wait = backoff(e, tries);
+          const retryAt = wait == null ? undefined : new Date(now + wait).toISOString();
+          subs[name] = good ? { ...had, error: e.message } : { error: e.message, tries, ...(retryAt && { retryAt }) };
           console.error(`Wayza could not subscribe ${name}:`, e.message);
         }
       }
-      if (subs[name].refreshBefore) soonest = Math.min(soonest, Date.parse(subs[name].refreshBefore));
+      if (subs[name].refreshBefore) soonest = Math.min(soonest, Date.parse(subs[name].refreshBefore) - RENEW_EARLY_MS);
+      if (!subs[name].id && subs[name].retryAt) soonest = Math.min(soonest, Date.parse(subs[name].retryAt));
     }
     hook = { ...hook, subs, at: new Date().toISOString() };
     await this.storage.put(K.hook, hook);
-    const renewAt = Number.isFinite(soonest) ? Math.max(now + 60_000, soonest - RENEW_EARLY_MS) : now + RENEW_MS;
+    const renewAt = Number.isFinite(soonest) ? Math.max(now + 60_000, soonest) : now + RENEW_MS;
     await this.jobs.push({ id: 'wayza:renew', fn: 'renew', time: Math.min(renewAt, now + RENEW_MS * 7) });
     return hook;
   }
@@ -417,13 +439,23 @@ export class WayzaLink {
   }
 
   /** A due Lifecycle job. Returns the Lifecycle job outcome. */
+  /** After a start or renew job threw (most often a refused sign-up): when to try again, backing off. */
+  async failed(fn, error) {
+    const tries = ((await this.storage.get(K.failures)) || 0) + 1;
+    await this.storage.put(K.failures, tries);
+    const wait = backoff(error, tries);
+    console.error(`Wayza ${fn} failed (try ${tries}), next in ${Math.round(wait / 60000)} min:`, error?.message || error);
+    return Date.now() + wait;
+  }
+
   async job(fn) {
     if (fn === 'start' || fn === 'renew') {
       await this.ready();
       await this.refresh().catch((e) => console.error('Wayza refresh failed:', e.message));
-      if (await this.webhookUrl()) await this.subscribe({ force: fn === 'renew' });
+      if (await this.webhookUrl()) await this.subscribe();
       await this.#schedulePoll();
       if (fn === 'start') await this.sync().catch((e) => console.error('Wayza first read failed:', e.message));
+      await this.storage.delete(K.failures);
       return undefined;
     }
     if (fn === 'poll') {
