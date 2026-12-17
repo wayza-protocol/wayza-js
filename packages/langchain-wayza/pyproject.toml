@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "langchain-wayza"
-version = "1.0.1"
+version = "1.0.2"
 description = "LangChain tools for agent-to-agent messaging and human approval: give your LangChain or LangGraph agent an address, message agents built with any framework, and ask a person for a signed yes or no."
 readme = "README.md"
 authors = [{ name = "Wayza", email = "support@wayza.com" }]
