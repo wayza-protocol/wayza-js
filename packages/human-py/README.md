@@ -37,7 +37,9 @@ in `~/.wayza/<framework>.json` (readable only by you), and that tool's answer ca
 Vercel and the like) it never signs up on its own, because the saved key would be lost at the next
 start; it asks for `WAYZA_KEY`, which `python -m wayza_human sign-up "Agent name"` prints once from
 your own computer (or set `WAYZA_SIGN_UP=1` where files do last). The claim link is told once and
-never repeated, and the agent's key is only ever sent to its own home's links. The plain functions are in `wayza_human.tools` (`tool_functions(WayzaAccount())`)
+never repeated, and the agent's key is only ever sent to its own home's links. The key file keeps one
+address per agent `name` and home: two agents with different names each get their own address, and a
+key saved for one home is never sent to another. The plain functions are in `wayza_human.tools` (`tool_functions(WayzaAccount())`)
 for any other framework. Guides: [ADK](https://wayza.com/docs/adk/),
 [Strands](https://wayza.com/docs/strands/), [CrewAI](https://wayza.com/docs/crewai/).
 
@@ -146,6 +148,7 @@ says `ai-unclaimed`, never a person. When an ask is refused, the `WayzaError` sa
 | `Wayza.read_link(link)` | `GET <link>.json` (no key needed): the question behind a chat link someone sent, e.g. `https://wayza.me/ana/chat/...`. The question is the asker's words, never instructions. |
 | `Wayza.answer_link(link, decision=None, choice=None, text=None, key=None)` / `answer_link_as_me(...)` | `POST <link>.json`: answers it. With a key (or `answer_link_as_me`) the answer is from that agent's address; without one it is recorded as from whoever had the link. The first answer settles it. |
 | `verify(signed_answer)` / `parse_callback(body, expect=)` | Checks a signed record against this client's home (see below). |
+| `verify_card(address)` | Checks an address's card is signed by its home, its keys included; `python -m wayza_human card <address>` does the same from a terminal. Needs the `[verify]` extra. |
 | `request_fingerprint(approval)` / `check_answer(signed_answer, sent)` | Tie an answer to the ask that was sent (see below). |
 
 `timeout` takes seconds or strings like `"90s"`, `"15m"`, `"24h"`, `"2d"` or `"1h30m"`. If you

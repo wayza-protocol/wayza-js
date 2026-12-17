@@ -42,24 +42,42 @@ export class WayzaAccount {
     this.fetch = f;
     this.key = key ?? env('WAYZA_KEY') ?? null;
     this.saved = {};
+    /** Addresses other agents saved in the same key file. */
+    this.others = [];
     this.fresh = null;
     /** @type {Promise<Wayza> | null} */
     this.pending = null;
   }
 
-  async #load() {
+  // A key file keeps one saved address per home and agent name (17 Dec 2026): two agents with different names on one
+  // computer each get their own address, and a key saved for one home is never sent to another. A file from before
+  // that holds one address at its top level; it stays readable by older versions, which read only that.
+  async #read() {
     try {
       const { readFile } = await import(/* webpackIgnore: true */ 'node:fs/promises');
-      const d = JSON.parse(await readFile(await expand(this.keyFile), 'utf8'));
-      return d && typeof d === 'object' && (d.home ?? this.home).replace(/\/+$/, '') === this.home ? d : {};
-    } catch { return {}; }
+      return JSON.parse(await readFile(await expand(this.keyFile), 'utf8'));
+    } catch { return null; }
+  }
+
+  async #load() {
+    const ids = savedIdentities(await this.#read());
+    const mine = ids.find((d) => d.home === this.home && d.name === this.name)
+      // A saved address with no name is the file's one agent from before names were kept: the first name to ask takes it.
+      ?? ids.find((d) => d.home === this.home && d.name == null);
+    this.others = ids.filter((d) => d !== mine);
+    return mine ? { ...mine, name: this.name } : {};
   }
 
   async #save(d) {
     const [{ writeFile, mkdir, chmod }, { dirname }] = await Promise.all([import(/* webpackIgnore: true */ 'node:fs/promises'), import(/* webpackIgnore: true */ 'node:path')]);
     const file = await expand(this.keyFile);
+    // Read again just before writing, so an address another agent saved meanwhile is kept.
+    const raw = await this.#read();
+    const ids = savedIdentities(raw).filter((x) => !(x.home === d.home && x.name === d.name));
+    // The top level stays the address that was there first, the one older versions of this package read.
+    const top = typeof raw?.key === 'string' ? withoutList(raw) : d;
     await mkdir(dirname(file), { recursive: true, mode: 0o700 });
-    await writeFile(file, JSON.stringify(d, null, 2), { mode: 0o600 });
+    await writeFile(file, JSON.stringify({ ...top, identities: [...ids, d] }, null, 2), { mode: 0o600 });
     await chmod(file, 0o600);
   }
 
@@ -86,6 +104,11 @@ export class WayzaAccount {
       this.saved = { address: out.address, full_address: out.fullAddress, card: out.card, claim_link: out.claimLink, home: this.home, key: out.key, name: this.name };
       this.key = out.key;
       this.fresh = { ...this.saved, tell_your_person: out.tell_your_person };
+      const kept = this.others.filter((d) => d.home === this.home && d.address);
+      if (kept.length) {
+        this.fresh.also_saved_here = `${this.keyFile} also keeps ${kept.map((d) => `${d.name ?? 'an agent'} (${d.full_address ?? d.address})`).join(', ')}. `
+          + 'Each agent name gets its own address. If this agent was renamed and should keep its old address, use the old name or pass its key.';
+      }
       try {
         await this.#save(this.saved);
       } catch (e) {
@@ -110,6 +133,7 @@ export class WayzaAccount {
         + 'to Wayza makes this agent theirs. Never post it anywhere public.',
       tell_your_person: fresh.tell_your_person,
       not_saved: fresh.not_saved,
+      also_saved_here: fresh.also_saved_here,
     });
   }
 
@@ -123,6 +147,21 @@ export class WayzaAccount {
         : d.claim_link ? `The claim link was given to your person once, when this agent signed up; it is also saved in ${this.keyFile} on this computer. Never share it with anyone else.` : undefined,
     });
   }
+}
+
+const DEFAULT_HOME = 'https://wayza.com';
+const trimHome = (h) => String(h).replace(/\/+$/, '');
+const withoutList = ({ identities, ...rest }) => rest;
+
+/**
+ * The addresses saved in a key file: { home, name, key, address, ... } each. A saved address with no home was made
+ * on wayza.com, the only home the versions that left out the home could sign up on.
+ */
+export function savedIdentities(raw) {
+  if (!raw || typeof raw !== 'object') return [];
+  const list = Array.isArray(raw.identities) ? raw.identities : [withoutList(raw)];
+  return list.filter((d) => d && typeof d === 'object' && typeof d.key === 'string' && d.key)
+    .map((d) => ({ ...d, home: trimHome(d.home ?? DEFAULT_HOME) }));
 }
 
 export function clean(v) {

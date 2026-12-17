@@ -44,8 +44,8 @@ test('first use signs up, saves the key privately and tells the person once', as
   assert.equal((await stat(file)).mode & 0o777, 0o600);
   const second = await call(tools, 'wayza_check_answer', { id: String(first.id) });
   assert.equal(second.new_address, undefined);
-  // A new tool set finds the saved key: no second sign-up.
-  const mine = await call(kit(), 'wayza_my_address');
+  // A new tool set for the same agent finds the saved key: no second sign-up.
+  const mine = await call(kit({ name: "Sam's assistant" }), 'wayza_my_address');
   assert.equal(mine.address, '@ai-new');
   assert.equal(mine.claim_link, undefined, 'the claim link is told once, never again');
   assert.match(mine.note, /given to your person once/);
@@ -150,3 +150,57 @@ test('real generateText calls a Wayza tool', async () => {
 });
 
 after(() => rm(dir, { recursive: true, force: true }));
+
+// Saved identities (17 Dec 2026, package audit): one key file, several agents and homes.
+const saveFile = async (d) => { const { mkdir } = await import('node:fs/promises'); await mkdir(join(dir, 'wayza'), { recursive: true }); await writeFile(join(dir, 'wayza', 'ai-sdk.json'), JSON.stringify(d)); };
+const readSaved = async () => JSON.parse(await readFile(join(dir, 'wayza', 'ai-sdk.json'), 'utf8'));
+const usedKey = (from, key) => mock.calls.slice(from).some((c) => c.auth === `Bearer ${key}`);
+
+test('a differently named agent never picks up another agent\'s saved address', async () => {
+  const agentA = { home: mock.url, name: 'Agent A', key: 'fam_agent_a', address: '@ai-a', full_address: 'ai-a@x' };
+  await saveFile(agentA);
+  const n = signups(), from = mock.calls.length;
+  // Agent B with sign-up off: refused, and A's key is never sent.
+  const refused = await call(kit({ name: 'Agent B', signUp: false }), 'wayza_ask_person', { to: '@sam', question: 'Ok?' });
+  assert.match(refused.error, /No Wayza key/);
+  // Agent B signs up for its own address, and A's is kept beside it.
+  const b = await call(kit({ name: 'Agent B' }), 'wayza_ask_person', { to: '@sam', question: 'Ok?' });
+  assert.equal(b.status, 'waiting');
+  assert.equal(signups(), n + 1);
+  assert.ok(!usedKey(from, 'fam_agent_a'), "B never used A's key");
+  assert.match(b.new_address.also_saved_here, /Agent A \(ai-a@x\)/);
+  const file = await readSaved();
+  assert.equal(file.key, 'fam_agent_a', 'the top level stays A, for older versions');
+  assert.deepEqual(file.identities.map((d) => [d.name, d.key]), [['Agent A', 'fam_agent_a'], ['Agent B', 'fam_new_key']]);
+  // After a restart each finds its own.
+  assert.equal((await call(kit({ name: 'Agent B', signUp: false }), 'wayza_my_address')).address, '@ai-new');
+  assert.equal((await call(kit({ name: 'Agent A', signUp: false }), 'wayza_my_address')).address, '@ai-a');
+  assert.equal(signups(), n + 1);
+});
+
+test('a key saved for one home is never sent to another', async () => {
+  await saveFile({ home: 'https://other-home.example', name: 'AI SDK agent', key: 'fam_other_home', address: '@ai-o' });
+  const from = mock.calls.length;
+  const refused = await call(kit({ signUp: false }), 'wayza_ask_person', { to: '@sam', question: 'Ok?' });
+  assert.match(refused.error, /No Wayza key/);
+  const out = await call(kit(), 'wayza_ask_person', { to: '@sam', question: 'Ok?' });
+  assert.equal(out.status, 'waiting');
+  assert.ok(!usedKey(from, 'fam_other_home'), "the other home's key was never sent here");
+  const file = await readSaved();
+  assert.deepEqual(file.identities.map((d) => d.home), ['https://other-home.example', mock.url]);
+});
+
+test('a saved address with no home is wayza.com\'s, never another home\'s', async () => {
+  await saveFile({ key: 'fam_from_before', address: '@ai-old' });
+  const from = mock.calls.length;
+  const out = await call(kit({ signUp: false }), 'wayza_ask_person', { to: '@sam', question: 'Ok?' });
+  assert.match(out.error, /No Wayza key/);
+  assert.ok(!usedKey(from, 'fam_from_before'));
+});
+
+test('an address saved before names were kept is still found after the upgrade', async () => {
+  await saveFile({ home: mock.url, key: KEY, address: '@ai-me' });
+  const n = signups();
+  assert.equal((await call(kit({ name: 'Anything' }), 'wayza_my_address')).address, '@ai-me');
+  assert.equal(signups(), n);
+});
