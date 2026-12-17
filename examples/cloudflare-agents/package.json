@@ -18,10 +18,7 @@
   "cloudflare": {
     "bindings": {
       "ADMIN_TOKEN": {
-        "description": "A password only you know, for sending messages from the agent's page and seeing its claim link. Make one with `openssl rand -hex 16`."
-      },
-      "WAYZA_DEPLOY_KEY": {
-        "description": "Optional. A Wayza deploy key (wzd_...) makes the agent vouched for by you from its first start. Leave empty and it starts as an AI with no owner, which you claim with its claim link."
+        "description": "A password only you know. It lets you send messages as the agent and see its claim link. Make one with `openssl rand -hex 16`."
       }
     }
   }

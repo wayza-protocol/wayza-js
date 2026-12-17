@@ -90,7 +90,8 @@ export declare class WayzaCapability {
   me(): Promise<unknown>;
   sync(): Promise<number>;
   poll(): Promise<number>;
-  subscribe(): Promise<unknown>;
+  /** Subscribes or renews its webhooks; ones good for over two days are left alone unless force. */
+  subscribe(opts?: { force?: boolean }): Promise<unknown>;
   webhookStatus(): Promise<WebhookStatus>;
   setPublicUrl(url: string): Promise<unknown>;
   client(): Promise<Wayza>;
