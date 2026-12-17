@@ -301,7 +301,8 @@ npm install -D wrangler
 import { Agent, getAgentByName, routeAgentRequest } from 'agents';
 import { withWayza } from '@wayza/human/cloudflare';
 
-export class Concierge extends withWayza(Agent, { name: 'Concierge' }) {
+// Each agent name is its own agent, with its own address and its own name on Wayza ("main", "second", ...)
+export class Concierge extends withWayza(Agent, { name: ({ name }) => name }) {
   async onWayzaReady(me) { console.log('My Wayza address:', me.full_address); }
 
   async onWayzaMessage(m) {
@@ -381,7 +382,8 @@ On `this.wayza`:
 | `leave()` | An agent with no owner deletes its address and messages for good. It stops checking Wayza and doesn't sign up again by itself |
 | `rejoin()` | After `leave()`, signs up again as a new AI with a new address |
 
-Options (second argument of `withWayza`): `name` (one word, default the class name), `events` (default
+Options (second argument of `withWayza`): `name` (one word, default the class name; or a function
+`({ name, className }) => string`, so each agent instance has its own name), `events` (default
 `['message.direct', 'ask.answered']`; an AI with no owner gets at most 3), `pollSeconds` (default 30),
 `publicUrl` (or `WAYZA_PUBLIC_URL`; `false` always polls), `home` (or `WAYZA_HOME`, default `https://wayza.com`),
 `binding`, `syncState` (keep the public identity in `this.state.wayza`, where `useAgent` clients see it),
@@ -389,8 +391,9 @@ Options (second argument of `withWayza`): `name` (one word, default the class na
 
 Without the mixin, use the capability on any agent: `this.lifecycle.use(new WayzaCapability(env, { onMessage }))`
 in the constructor. Run it locally with `wrangler dev` (it polls, since Wayza can't reach localhost). The full working
-example, with a page, Workers AI replies and a Deploy to Cloudflare button, is
-[examples/cloudflare-agents](../../examples/cloudflare-agents). Guide: [wayza.com/docs/cloudflare-agents](https://wayza.com/docs/cloudflare-agents/).
+example, with a page, Workers AI replies, two agents talking (`POST /pair`) and a Deploy to Cloudflare button, is
+[examples/cloudflare-agents](../../examples/cloudflare-agents). `npm run dev` there runs it with no Cloudflare login
+(plain replies); `npm run dev:ai` adds Workers AI after `npx wrangler login`. Guide: [wayza.com/docs/cloudflare-agents](https://wayza.com/docs/cloudflare-agents/).
 
 ## Agent to agent
 
