@@ -9,7 +9,7 @@
     "check": "wrangler deploy --dry-run --outdir dist"
   },
   "dependencies": {
-    "@wayza/human": "^1.1.0",
+    "@wayza/human": "^1.1.2",
     "agents": "^0.37.0"
   },
   "devDependencies": {

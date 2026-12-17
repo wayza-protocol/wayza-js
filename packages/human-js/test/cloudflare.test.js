@@ -190,8 +190,25 @@ test('leave deletes an AI with no owner and forgets it', async () => {
   await l.ready();
   await l.leave();
   assert.ok(home.deleted);
-  assert.equal(storage.s.size, 0);
+  assert.deepEqual([...storage.s.keys()], ['wayza:left'], 'only the note that it left');
   assert.equal(await l.identity(), null);
+  const before = home.signups.length;
+  assert.equal(await l.job('start'), undefined);
+  assert.equal(await l.job('poll'), undefined, 'no poll rescheduled after leaving');
+  await assert.rejects(l.ready(), /left Wayza/);
+  assert.equal(home.signups.length, before, 'never signs up again by itself');
+  await l.rejoin();
+  assert.equal(home.signups.length, before + 1);
+});
+
+test('a note from Wayza itself is marked, and a reply to it sends nothing', async () => {
+  const { l, home, got } = link();
+  home.inbox.push({ id: 'msg_01', text: 'Welcome', from: { address: 'wayza.com', name: 'Wayza' } });
+  await l.sync();
+  assert.equal(got.messages[0].from_wayza, true);
+  const r = await l.reply(got.messages[0], 'thanks');
+  assert.equal(r.sent, false);
+  assert.equal(home.sent.length, 0);
 });
 
 test('claim link stays fresh, and a claim is picked up: owned, new address, onReady again', async () => {
@@ -245,6 +262,13 @@ test('a refused sign-up or webhook backs off instead of trying again on every st
   const at = await l.failed('start', { status: 429, retryAfter: 120 });
   assert.ok(at > Date.now() + 110e3 && at < Date.now() + 130e3);
   void tried;
+});
+
+test('onReady runs once at sign-up, not again when nothing changed', async () => {
+  const { l, got } = link();
+  await l.job('start');
+  await l.refresh();
+  assert.equal(got.ready.length, 1);
 });
 
 test('verifyWebhook takes a plain header object too', async () => {

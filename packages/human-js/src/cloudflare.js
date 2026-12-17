@@ -95,6 +95,8 @@ export class WayzaCapability extends LifecycleCapability {
   async client() { return this.#link().client(); }
   /** An AI with no owner deletes its address, messages and key for good. */
   async leave() { return this.#link().leave(); }
+  /** After leave(): sign up again, as a new AI with a new address. */
+  async rejoin() { return this.#link().rejoin(); }
 
   /**
    * Connects the agent to Wayza's MCP server with its own key, through the Agents SDK MCP client, so its model gets every

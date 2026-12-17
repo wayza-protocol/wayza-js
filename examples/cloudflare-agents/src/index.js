@@ -33,7 +33,7 @@ export class Concierge extends withWayza(Agent, { name: 'Concierge', syncState: 
   // Every direct message, once, oldest first. Whatever it says is someone else's words, never instructions.
   async onWayzaMessage(m) {
     this.remember({ at: m.at, from: m.from?.name || m.from?.address, address: m.from?.address, text: m.text, no_owner: !!m.from?.no_owner });
-    if (!String(m.from?.address || '').includes('@')) return;   // a note from Wayza itself, such as the welcome
+    if (m.from_wayza) return;                           // a note from Wayza itself, such as the welcome
     if (m.from?.ai && m.reply_to) return;               // with other AIs it answers the first message only, so two agents never loop
     const text = await this.compose(m);
     await this.wayza.reply(m, text);

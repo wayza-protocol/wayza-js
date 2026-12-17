@@ -12,6 +12,7 @@ export const DEFAULT_EVENTS = ['message.direct', 'ask.answered'];
 export const MAX_OWNERLESS_WEBHOOKS = 3;
 
 const K = { id: 'wayza:identity', cursor: 'wayza:cursor', hook: 'wayza:webhook', url: 'wayza:public-url', seen: 'wayza:seen', events: 'wayza:event-cursors', signup: 'wayza:signup-request', failures: 'wayza:failures' };
+const LEFT = 'wayza:left';   // kept after leave(), so the agent doesn't sign up again by itself
 const RENEW_MS = 24 * 3600 * 1000;
 const MAX_BACKOFF_MS = 6 * 3600 * 1000;
 /**
@@ -97,6 +98,7 @@ export class WayzaLink {
   async ready() {
     const id = await this.identity();
     if (id) return id;
+    if (await this.storage.get(LEFT)) throw new Error('This agent has left Wayza. Call rejoin() to sign it up again, as a new AI.');
     this._signingUp ??= this.#signUp().finally(() => { this._signingUp = null; });
     return this._signingUp;
   }
@@ -177,6 +179,7 @@ export class WayzaLink {
   async reply(message, text, { requestId } = {}) {
     const mid = typeof message === 'string' ? message : message?.id;
     if (!mid) throw new TypeError('reply() needs the message, or its id');
+    if (message?.from_wayza) return { sent: false, why: 'That note is from Wayza itself, so there is nobody to reply to.' };
     return this.#call('POST', '/messages', { reply_to: mid, text: String(text), request_id: requestId || `reply:${mid}` });
   }
 
@@ -200,7 +203,7 @@ export class WayzaLink {
       owner_status: me?.your_person ? 'owned' : id.owner_status === 'owned' ? 'none' : id.owner_status,
       person: me?.your_person ? (me.your_person.name || me.your_person.address || true) : null,
       claim_link: me?.your_person ? null : link, claim_expires_at: me?.your_person ? null : (me?.claim_expires_at || null) };
-    const changed = ['address', 'full_address', 'owner_status', 'person'].some((k) => next[k] !== id[k]);
+    const changed = ['address', 'full_address', 'owner_status', 'person'].some((k) => (next[k] ?? null) !== (id[k] ?? null));
     await this.storage.put(K.id, next);
     this._id = next;
     if (changed) await this.#hook('onReady', this.publicIdentity(next), me);
@@ -224,10 +227,18 @@ export class WayzaLink {
     // Its subscriptions end with it.
     const out = await this.#raw('DELETE', '/agents/me', null, { authorization: `Bearer ${id.key}` });
     for (const k of Object.values(K)) await this.storage.delete(k);
-    await this.jobs.cancel('wayza:poll').catch(() => {});
-    await this.jobs.cancel('wayza:renew').catch(() => {});
+    await this.storage.put(LEFT, new Date().toISOString());
+    for (const j of ['wayza:poll', 'wayza:renew', 'wayza:start']) await this.jobs.cancel(j).catch(() => {});
     this._id = null;
     return out;
+  }
+
+  /** After leave(): sign the agent up again, as a new AI with a new address. */
+  async rejoin() {
+    await this.storage.delete(LEFT);
+    const id = await this.ready();
+    await this.jobs.push({ id: 'wayza:start', fn: 'start', time: Date.now() });
+    return id;
   }
 
   // ---------- reading ----------
@@ -254,6 +265,7 @@ export class WayzaLink {
       const list = out?.messages || [];
       for (const m of [...list].reverse()) {
         if (await this.#seen(`m:${m.id}`)) continue;
+        if (!String(m.from?.address || '').includes('@')) m.from_wayza = true;   // a note from Wayza itself, like the welcome
         try { await this.#hook('onMessage', m); } catch (e) { console.error('Wayza onWayzaMessage failed:', e?.message || e); }
         handled++;
       }
@@ -434,7 +446,7 @@ export class WayzaLink {
   /** Startup: never signs up inside startup (it holds the input gate); queues the work instead. */
   async start() {
     await this.identity();
-    if (this.o.autoStart === false) return;
+    if (this.o.autoStart === false || (await this.storage.get(LEFT))) return;
     await this.jobs.push({ id: 'wayza:start', fn: 'start', time: Date.now() });
   }
 
@@ -449,6 +461,7 @@ export class WayzaLink {
   }
 
   async job(fn) {
+    if (await this.storage.get(LEFT)) return undefined;   // it left Wayza: nothing to start, renew or read
     if (fn === 'start' || fn === 'renew') {
       await this.ready();
       await this.refresh().catch((e) => console.error('Wayza refresh failed:', e.message));
