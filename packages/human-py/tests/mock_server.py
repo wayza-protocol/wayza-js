@@ -48,6 +48,7 @@ class MockHome:
     KID = "test-key-1"
 
     def __init__(self):
+        self.auths: list = []   # the Authorization header of each request, in order
         self.keys = {"fam_bot": "@ai-bot", "fam_helper": "@ai-helper", "fam_other": "@ai-other"}
         self.approvals: dict[int, dict] = {}
         self.by_request: dict[tuple, int] = {}
@@ -203,6 +204,7 @@ class MockHome:
                 u = urlparse(self.path)
                 body = self._body() if method == "POST" else None
                 home.requests.append((method, u.path, body))
+                home.auths.append(self.headers.get("Authorization"))
                 if u.path == "/.well-known/wayza.json":
                     return self._send(200, home.well_known())
                 if home.fail_next:

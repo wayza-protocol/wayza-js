@@ -4,11 +4,11 @@ import type { Wayza } from '../index.js';
 export interface WayzaToolsOptions {
   /** A Wayza key (fam_...). Default: WAYZA_KEY, then the key saved in keyFile. */
   key?: string;
-  /** The agent's name, used when it signs up. Default "AI SDK agent". */
+  /** The agent's name, used when it signs up. Each name gets its own saved address in keyFile. Default "AI SDK agent". */
   name?: string;
   /** Default: WAYZA_HOME, then https://wayza.com. */
   home?: string;
-  /** Where a key from sign-up is saved, readable only by you. Default ~/.wayza/ai-sdk.json (~ is your home folder). */
+  /** Where a key from sign-up is saved, readable only by you, one per agent name and home. Default ~/.wayza/ai-sdk.json (~ is your home folder). */
   keyFile?: string;
   /** Sign up on first use when there is no key. Default true; never on a hosted server. */
   signUp?: boolean;

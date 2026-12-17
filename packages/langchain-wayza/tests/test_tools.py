@@ -63,11 +63,17 @@ class ToolkitTests(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(os.stat(self.key_file).st_mode), 0o600)
         second = self.call(tools, "wayza_check_answer", id=str(first["id"]))
         self.assertNotIn("new_address", second)
-        # A new toolkit finds the saved key: no second sign-up.
-        mine = self.call(self.tools(), "wayza_my_address")
+        # A new toolkit for the same agent finds the saved key: no second sign-up.
+        mine = self.call(self.tools(name="Sam's assistant"), "wayza_my_address")
+        self.assertEqual(mine["address"], note["address"])
+        # A differently named agent gets its own address, never this one's (17 Dec 2026).
+        other = self.call(self.tools(name="Other agent"), "wayza_my_address")
+        self.assertNotEqual(other["address"], note["address"])
+        self.assertEqual(len([r for r in self.home.requests if r[1] == "/wayza/v1/agents"]), 2)
+        mine = self.call(self.tools(name="Sam's assistant"), "wayza_my_address")
         self.assertEqual(mine["address"], note["address"])
         self.assertNotIn("claim_link", mine)
-        self.assertEqual(len([r for r in self.home.requests if r[1] == "/wayza/v1/agents"]), 1)
+        self.assertEqual(len([r for r in self.home.requests if r[1] == "/wayza/v1/agents"]), 2)
 
     def test_no_sign_up_when_not_allowed(self):
         out = self.tools(sign_up=False)["wayza_ask_person"].invoke({"to": "@sam", "question": "Ok?"})

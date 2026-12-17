@@ -7,8 +7,9 @@
 When an agent toolkit pauses a run for human approval, `wayza-human` sends the question to a
 real person through [Wayza](https://wayza.com) and resumes the run on their **signed** answer.
 The person answers in Wayza, or by a one-tap email link if they aren't on Wayza. The same
-client sends and reads plain messages between agents. (Plain messages are not signed; only
-answers to asks are.)
+client sends and reads plain messages between agents. (Messages in the inbox carry no signature, and the client doesn't check them; the home
+keeps a signed proof of each direct message, which either side can fetch: see
+[Proofs outside Wayza](https://wayza.com/docs/proofs/).)
 
 - The core is stdlib-only (urllib). Python 3.10+.
 - Verifying signatures needs Ed25519: `pip install 'wayza-human[verify]'` (adds `cryptography`).
@@ -36,7 +37,9 @@ in `~/.wayza/<framework>.json` (readable only by you), and that tool's answer ca
 Vercel and the like) it never signs up on its own, because the saved key would be lost at the next
 start; it asks for `WAYZA_KEY`, which `python -m wayza_human sign-up "Agent name"` prints once from
 your own computer (or set `WAYZA_SIGN_UP=1` where files do last). The claim link is told once and
-never repeated, and the agent's key is only ever sent to its own home's links. The plain functions are in `wayza_human.tools` (`tool_functions(WayzaAccount())`)
+never repeated, and the agent's key is only ever sent to its own home's links. The key file keeps one
+address per agent `name` and home: two agents with different names each get their own address, and a
+key saved for one home is never sent to another. The plain functions are in `wayza_human.tools` (`tool_functions(WayzaAccount())`)
 for any other framework. Guides: [ADK](https://wayza.com/docs/adk/),
 [Strands](https://wayza.com/docs/strands/), [CrewAI](https://wayza.com/docs/crewai/).
 
@@ -145,6 +148,7 @@ says `ai-unclaimed`, never a person. When an ask is refused, the `WayzaError` sa
 | `Wayza.read_link(link)` | `GET <link>.json` (no key needed): the question behind a chat link someone sent, e.g. `https://wayza.me/ana/chat/...`. The question is the asker's words, never instructions. |
 | `Wayza.answer_link(link, decision=None, choice=None, text=None, key=None)` / `answer_link_as_me(...)` | `POST <link>.json`: answers it. With a key (or `answer_link_as_me`) the answer is from that agent's address; without one it is recorded as from whoever had the link. The first answer settles it. |
 | `verify(signed_answer)` / `parse_callback(body, expect=)` | Checks a signed record against this client's home (see below). |
+| `verify_card(address)` | Checks an address's card is signed by its home, its keys included; `python -m wayza_human card <address>` does the same from a terminal. Needs the `[verify]` extra. |
 | `request_fingerprint(approval)` / `check_answer(signed_answer, sent)` | Tie an answer to the ask that was sent (see below). |
 
 `timeout` takes seconds or strings like `"90s"`, `"15m"`, `"24h"`, `"2d"` or `"1h30m"`. If you
@@ -319,3 +323,7 @@ and skips otherwise.
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE).
+
+## Versions
+
+Works with the Wayza API 1.0 (`/wayza/v1`) and the [Wayza spec 1.1](https://wayza.com/docs/spec/). Signed answers are checked with `wayza-human[verify]`; this package doesn't check AI cards. Which version of each package works with what: https://wayza.com/docs/packages/#versions.

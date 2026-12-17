@@ -12,7 +12,7 @@ body:
     id: setup
     attributes:
       label: Version and framework
-      placeholder: "@wayza/human 0.1.0 with the Vercel AI SDK 5, Node 22"
+      placeholder: "@wayza/human 1.0.1 with the Vercel AI SDK 5, Node 22"
   - type: textarea
     id: what
     attributes:

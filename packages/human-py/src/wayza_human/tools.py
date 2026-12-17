@@ -43,6 +43,16 @@ def hosted_server() -> str | None:
     return found or ("a container (/.dockerenv)" if os.path.exists("/.dockerenv") else None)
 
 
+def saved_identities(raw: Any) -> list[dict]:
+    """The addresses saved in a key file: ``{home, name, key, address, ...}`` each. A saved address with no home
+    was made on wayza.com, the only home the versions that left out the home could sign up on."""
+    if not isinstance(raw, dict):
+        return []
+    items = raw.get("identities") if isinstance(raw.get("identities"), list) else [{k: v for k, v in raw.items() if k != "identities"}]
+    return [{**d, "home": str(d.get("home") or DEFAULT_HOME).rstrip("/")}
+            for d in items if isinstance(d, dict) and isinstance(d.get("key"), str) and d.get("key")]
+
+
 class NoKey(RuntimeError):
     """There is no key and this agent may not sign up here."""
 
@@ -73,22 +83,39 @@ class WayzaAccount:
         self.insecure = insecure
         self._key = key or os.environ.get("WAYZA_KEY") or None
         self._saved: dict[str, Any] = {}
+        self._others: list[dict] = []   # addresses other agents saved in the same key file
         self._fresh: dict[str, Any] | None = None
         self._client: Wayza | None = None
         self._lock = threading.Lock()
 
-    def _load(self) -> dict:
+    # A key file keeps one saved address per home and agent name (17 Dec 2026): two agents with different names on
+    # one computer each get their own address, and a key saved for one home is never sent to another. A file from
+    # before that holds one address at its top level; it stays readable by older versions, which read only that.
+    def _read(self) -> Any:
         try:
-            d = json.loads(self.key_file.read_text("utf-8"))
+            return json.loads(self.key_file.read_text("utf-8"))
         except (OSError, ValueError):
-            return {}
-        return d if isinstance(d, dict) and d.get("home", self.home).rstrip("/") == self.home else {}
+            return None
+
+    def _load(self) -> dict:
+        ids = saved_identities(self._read())
+        mine = next((d for d in ids if d["home"] == self.home and d.get("name") == self.name), None)
+        if mine is None:
+            # A saved address with no name is the file's one agent from before names were kept: the first name to ask takes it.
+            mine = next((d for d in ids if d["home"] == self.home and d.get("name") is None), None)
+        self._others = [d for d in ids if d is not mine]
+        return {**mine, "name": self.name} if mine else {}
 
     def _save(self, d: dict) -> None:
+        # Read again just before writing, so an address another agent saved meanwhile is kept.
+        raw = self._read()
+        ids = [x for x in saved_identities(raw) if not (x["home"] == d["home"] and x.get("name") == d.get("name"))]
+        # The top level stays the address that was there first, the one older versions of this package read.
+        top = {k: v for k, v in raw.items() if k != "identities"} if isinstance(raw, dict) and isinstance(raw.get("key"), str) else d
         self.key_file.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         fd = os.open(self.key_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(d, f, indent=2)
+            json.dump({**top, "identities": [*ids, d]}, f, indent=2)
         os.chmod(self.key_file, 0o600)
 
     def client(self) -> Wayza:
@@ -114,6 +141,11 @@ class WayzaAccount:
                 self._saved.update(home=self.home, key=out["key"], name=self.name)
                 self._key = out["key"]
                 self._fresh = {**self._saved, "tell_your_person": out.get("tell_your_person")}
+                kept = [d for d in self._others if d["home"] == self.home and d.get("address")]
+                if kept:
+                    names = ", ".join(f"{d.get('name') or 'an agent'} ({d.get('full_address') or d.get('address')})" for d in kept)
+                    self._fresh["also_saved_here"] = (f"{self.key_file} also keeps {names}. Each agent name gets its own address. "
+                                                      "If this agent was renamed and should keep its old address, use the old name or pass its key.")
                 try:
                     self._save(self._saved)
                 except OSError as e:
@@ -138,6 +170,7 @@ class WayzaAccount:
                     "opening it while signed in to Wayza makes this agent theirs. Never post it anywhere public.",
             "tell_your_person": fresh.get("tell_your_person"),
             "not_saved": fresh.get("not_saved"),
+            "also_saved_here": fresh.get("also_saved_here"),
         }
         return {k: v for k, v in note.items() if v}
 

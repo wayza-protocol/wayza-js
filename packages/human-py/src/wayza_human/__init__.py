@@ -9,13 +9,14 @@ from ._answer import check_answer, request_fingerprint
 from ._client import DEFAULT_HOME, AsyncWayza, Result, Wayza, __version__, parse_callback
 from ._errors import WayzaError, WayzaTimeout, WayzaVerifyError
 from ._util import canonical, parse_timeout, stable_request_id
-from ._verify import clear_key_cache, verify
+from ._verify import clear_key_cache, verify, verify_card
 
 __all__ = [
     "Wayza",
     "AsyncWayza",
     "Result",
     "verify",
+    "verify_card",
     "parse_callback",
     "request_fingerprint",
     "check_answer",
