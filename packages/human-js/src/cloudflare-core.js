@@ -12,7 +12,8 @@ export const DEFAULT_EVENTS = ['message.direct', 'ask.answered'];
 export const MAX_OWNERLESS_WEBHOOKS = 3;
 
 const K = { id: 'wayza:identity', cursor: 'wayza:cursor', hook: 'wayza:webhook', url: 'wayza:public-url', seen: 'wayza:seen', events: 'wayza:event-cursors', signup: 'wayza:signup-request' };
-const RENEW_MS = 24 * 3600 * 1000;          // a subscription lasts 7 days unless renewed; renew daily
+const RENEW_MS = 24 * 3600 * 1000;
+const RENEW_EARLY_MS = 2 * 24 * 3600 * 1000;   // renew a subscription once it has less than two days left          // a subscription lasts 7 days unless renewed; renew daily
 const SAFETY_POLL_MS = 15 * 60 * 1000;       // with a webhook, still look every 15 minutes in case a wake-up was given up on
 const MAX_SKEW_S = 300;
 const SEEN_KEEP = 200;
@@ -283,8 +284,13 @@ export class WayzaLink {
     return true;
   }
 
-  /** Subscribes this agent's events to its webhook, or renews them. Wayza checks the URL first (handleWebhook below). */
-  async subscribe() {
+  /**
+   * Subscribes this agent's events to its webhook, or renews them. Wayza checks the URL first (handleWebhook below).
+   * A subscription that is still good for more than RENEW_EARLY_MS is left alone, so restarts and page visits never
+   * spend Wayza's daily allowance of new subscriptions; { force: true } renews them all. A renewal that fails keeps the
+   * subscription it had, which still runs until its refreshBefore.
+   */
+  async subscribe({ force = false } = {}) {
     const url = await this.webhookUrl();
     if (!url) return null;
     const id = await this.ready();
@@ -293,18 +299,28 @@ export class WayzaLink {
     const events = id.owner_status === 'owned' ? this.events : this.events.slice(0, MAX_OWNERLESS_WEBHOOKS);
     const cursors = (await this.storage.get(K.events)) || {};
     const subs = {};
+    const now = Date.now();
+    let soonest = Infinity;
     for (const name of events) {
-      try {
-        const out = await this.#call('POST', '/ais/me/subscriptions', { name, url, secret: hook.secret, ...(cursors[name] && { cursor: cursors[name] }) });
-        subs[name] = { id: out.id, refreshBefore: out.refreshBefore };
-      } catch (e) {
-        subs[name] = { error: e.message };
-        console.error(`Wayza could not subscribe ${name}:`, e.message);
+      const had = hook.subs?.[name];
+      const good = had?.id && Date.parse(had.refreshBefore) > now;
+      if (good && !force && Date.parse(had.refreshBefore) - now > RENEW_EARLY_MS) {
+        subs[name] = had;
+      } else {
+        try {
+          const out = await this.#call('POST', '/ais/me/subscriptions', { name, url, secret: hook.secret, ...(cursors[name] && { cursor: cursors[name] }) });
+          subs[name] = { id: out.id, refreshBefore: out.refreshBefore };
+        } catch (e) {
+          subs[name] = good ? { ...had, error: e.message } : { error: e.message };
+          console.error(`Wayza could not subscribe ${name}:`, e.message);
+        }
       }
+      if (subs[name].refreshBefore) soonest = Math.min(soonest, Date.parse(subs[name].refreshBefore));
     }
     hook = { ...hook, subs, at: new Date().toISOString() };
     await this.storage.put(K.hook, hook);
-    await this.jobs.push({ id: 'wayza:renew', fn: 'renew', time: Date.now() + RENEW_MS });
+    const renewAt = Number.isFinite(soonest) ? Math.max(now + 60_000, soonest - RENEW_EARLY_MS) : now + RENEW_MS;
+    await this.jobs.push({ id: 'wayza:renew', fn: 'renew', time: Math.min(renewAt, now + RENEW_MS * 7) });
     return hook;
   }
 
@@ -398,7 +414,7 @@ export class WayzaLink {
     if (fn === 'start' || fn === 'renew') {
       await this.ready();
       await this.refresh().catch((e) => console.error('Wayza refresh failed:', e.message));
-      if (await this.webhookUrl()) await this.subscribe();
+      if (await this.webhookUrl()) await this.subscribe({ force: fn === 'renew' });
       await this.#schedulePoll();
       if (fn === 'start') await this.sync().catch((e) => console.error('Wayza first read failed:', e.message));
       return undefined;

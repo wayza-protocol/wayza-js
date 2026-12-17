@@ -90,7 +90,7 @@ export class WayzaCapability extends LifecycleCapability {
   /** { mode: 'webhook' | 'polling', url, events } */
   async webhookStatus() { return this.#link().webhookStatus(); }
   /** Tells the agent the Worker's public origin (https://name.account.workers.dev) when it can't learn it from a request. */
-  async setPublicUrl(url) { await this.#link().learnOrigin(url); return this.#link().job('start'); }
+  async setPublicUrl(url) { if (await this.#link().learnOrigin(url)) await this.#link().job('start'); }
   /** The full @wayza/human client, with this agent's key, for the rest of the API. */
   async client() { return this.#link().client(); }
   /** An AI with no owner deletes its address, messages and key for good. */

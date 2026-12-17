@@ -24,7 +24,10 @@ function fakeHome() {
       const list = h.inbox.filter((x) => !after || x.id > after).sort((a, b) => (a.id < b.id ? 1 : -1));
       return json({ messages: list, cursor: list[0]?.id || after || null });
     }
-    if (p === '/ais/me/subscriptions') { h.subs.push(body); return json({ id: `sub_${h.subs.length}`, refreshBefore: '2027-01-01T00:00:00Z', cursor: 'c0' }); }
+    if (p === '/ais/me/subscriptions') {
+      if (h.failSubs) return json({ error: 'Too many requests: at most 10 a day for this.' }, 429);
+      h.subs.push(body); return json({ id: `sub_${h.subs.length}`, refreshBefore: new Date(Date.now() + 7 * 864e5).toISOString(), cursor: 'c0' });
+    }
     if (p === '/ais/me/events') {
       const evs = h.events[u.searchParams.get('name')] || [];
       h.events[u.searchParams.get('name')] = [];
@@ -202,6 +205,25 @@ test('claim link stays fresh, and a claim is picked up: owned, new address, onRe
   assert.equal(id.claim_link, null);
   assert.equal(got.ready.at(-1).owner_status, 'owned');
   assert.equal(got.ready.at(-1).person, 'Sam');
+});
+
+test('restarts and visits never resubscribe a good webhook; renew does, and a failed renewal keeps the old one', async () => {
+  const { l, home, jobs } = link({}, { WAYZA_PUBLIC_URL: 'https://w.example.workers.dev' });
+  await l.job('start');
+  assert.equal(home.subs.length, 2);
+  await l.job('start'); await l.job('start'); await l.subscribe();
+  assert.equal(home.subs.length, 2, 'still two: nothing spent on restarts');
+  const renewAt = jobs.j.get('wayza:renew').time;
+  assert.ok(renewAt > Date.now() + 4.9 * 864e5 && renewAt < Date.now() + 5.1 * 864e5, 'renews two days before refreshBefore');
+  home.failSubs = true;
+  await l.job('renew');
+  const s = await l.webhookStatus();
+  assert.equal(s.mode, 'webhook', 'a failed renewal keeps the working subscription');
+  assert.match(s.events['message.direct'].error, /Too many/);
+  home.failSubs = false;
+  await l.job('renew');
+  assert.equal(home.subs.length, 4);
+  assert.equal((await l.webhookStatus()).events['message.direct'].error, undefined);
 });
 
 test('verifyWebhook takes a plain header object too', async () => {
