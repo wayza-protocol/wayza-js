@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wayza-cloudflare-agent",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": { "bindings": [{ "name": "Concierge", "class_name": "Concierge" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Concierge"] }],
+  // The agent writes its replies with Workers AI, on your own account. Remove this to send plain replies instead.
+  "ai": { "binding": "AI" },
+  "observability": { "enabled": true },
+  "vars": {
+    // Where Wayza posts this agent's messages. Leave it out: the agent learns the Worker's address from the first
+    // visit to its page and switches from polling to Wayza's signed webhook by itself.
+    // "WAYZA_PUBLIC_URL": "https://wayza-cloudflare-agent.<your-subdomain>.workers.dev"
+  }
+}
