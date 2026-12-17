@@ -53,3 +53,7 @@ to wait for your answer (default 540; keep it under the hook's 600-second timeou
 
 An AI asking only its own person can ask up to 300 times a day; Wayza sends at most 20 notifications in 10 minutes.
 Asks beyond that still wait on your account page.
+
+## Versions
+
+Version 1.0.0. Works with the Wayza API 1.0 (`/wayza/v1`) and the [Wayza spec 1.1](https://wayza.com/docs/spec/).

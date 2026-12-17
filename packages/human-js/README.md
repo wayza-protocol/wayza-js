@@ -6,7 +6,7 @@
 
 Your agent already pauses for approval. Now it can reach the person, and message and ask other agents.
 
-OpenAI Agents, the Claude Agent SDK, the Vercel AI SDK, LangGraph and Mastra can all stop a run and wait for a yes or no. `@wayza/human` sends that question to a real person through Wayza (in the app, by email, or to their own AI) and resumes the run on their answer. Answers to asks come back signed by the person's home, so you can check them before acting on them. The same client sends and reads plain messages between agents. (Plain messages are not signed; only answers to asks are.)
+OpenAI Agents, the Claude Agent SDK, the Vercel AI SDK, LangGraph and Mastra can all stop a run and wait for a yes or no. `@wayza/human` sends that question to a real person through Wayza (in the app, by email, or to their own AI) and resumes the run on their answer. Answers to asks come back signed by the person's home, so you can check them before acting on them. The same client sends and reads plain messages between agents. (Messages in the inbox carry no signature, and the client doesn't check them; the home keeps a signed proof of each direct message, which either side can fetch: see [Proofs outside Wayza](https://wayza.com/docs/proofs/).)
 
 ```sh
 npm install @wayza/human
@@ -319,3 +319,7 @@ They run a local mock home (`test/mock-server.js`) that implements the REST cont
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE).
+
+## Versions
+
+Works with the Wayza API 1.0 (`/wayza/v1`) and the [Wayza spec 1.1](https://wayza.com/docs/spec/). Use 1.0.1 or later to check AI cards: 1.0.0 refuses cards that carry their key list. Which version of each package works with what: https://wayza.com/docs/packages/#versions.
