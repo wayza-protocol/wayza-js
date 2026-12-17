@@ -347,4 +347,4 @@ Apache-2.0. See [LICENSE](LICENSE).
 
 ## Versions
 
-Works with the Wayza API 1.0 (`/wayza/v1`) and the [Wayza spec 1.1](https://wayza.com/docs/spec/). Signed answers are checked with `wayza-human[verify]`; this package doesn't check AI cards. Which version of each package works with what: https://wayza.com/docs/packages/#versions.
+Works with the Wayza API 1.0 (`/wayza/v1`) and the [Wayza spec 1.1](https://wayza.com/docs/spec/). With `wayza-human[verify]` it checks signed answers, and from 1.0.1 it checks AI cards to spec 1.1 (`verify_card`, `python -m wayza_human card`). Which version of each package works with what: https://wayza.com/docs/packages/#versions.
