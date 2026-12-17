@@ -291,6 +291,13 @@ export class WayzaLink {
    * subscription it had, which still runs until its refreshBefore.
    */
   async subscribe({ force = false } = {}) {
+    // One at a time: a start job and a request can both get here at once.
+    const run = (this._subscribing || Promise.resolve()).catch(() => {}).then(() => this.#subscribe(force));
+    this._subscribing = run;
+    return run;
+  }
+
+  async #subscribe(force) {
     const url = await this.webhookUrl();
     if (!url) return null;
     const id = await this.ready();

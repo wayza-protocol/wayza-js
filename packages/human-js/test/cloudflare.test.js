@@ -209,8 +209,8 @@ test('claim link stays fresh, and a claim is picked up: owned, new address, onRe
 
 test('restarts and visits never resubscribe a good webhook; renew does, and a failed renewal keeps the old one', async () => {
   const { l, home, jobs } = link({}, { WAYZA_PUBLIC_URL: 'https://w.example.workers.dev' });
-  await l.job('start');
-  assert.equal(home.subs.length, 2);
+  await Promise.all([l.job('start'), l.subscribe()]);
+  assert.equal(home.subs.length, 2, 'two at once still subscribe once');
   await l.job('start'); await l.job('start'); await l.subscribe();
   assert.equal(home.subs.length, 2, 'still two: nothing spent on restarts');
   const renewAt = jobs.j.get('wayza:renew').time;
