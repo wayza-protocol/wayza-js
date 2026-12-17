@@ -2,7 +2,7 @@
 // REST contract: packages/CONTRACT.md. No runtime dependencies (global fetch + crypto.subtle).
 
 // Keep in step with package.json (a test checks it). Browsers ignore it; servers count it.
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 const USER_AGENT = `wayza-human-js/${VERSION}`;
 
 const SETTLED = new Set(['approved', 'declined', 'answered', 'expired', 'cancelled']);
@@ -545,6 +545,10 @@ const hostOf = (home) => (/^[a-z][a-z0-9+.-]*:\/\//i.test(home) ? new URL(home).
  * @param {string} address like @ai-3f9a1c2b or ai-3f9a1c2b@wayza.com
  * @param {{ home?: string, fetch?: typeof fetch, insecure?: boolean }} [opts]
  */
+// The card fields a home may sign (wayza-server homes.js signCard). A signature covering anything else is refused.
+const CARD_COVERS = new Set(['id', 'full_address', 'kind', 'home', 'owner.id', 'owner.status', 'owner.vouched_by', 'links',
+  'type', 'description', 'key_since', 'owner.private', 'keys']);
+
 export async function verifyCard(address, { home = 'https://wayza.com', fetch: f = globalThis.fetch.bind(globalThis), insecure = false } = {}) {
   const fail = (m) => { throw new WayzaVerifyError(m); };
   const a = String(address || '').trim().replace(/^@/, '');
@@ -560,7 +564,11 @@ export async function verifyCard(address, { home = 'https://wayza.com', fetch: f
   const details = await readReply(await f(`${origin}/.well-known/wayza.json`, { headers: { accept: 'application/json', 'user-agent': USER_AGENT } }), 'GET', '/.well-known/wayza.json');
   const entry = (details?.home?.keys ?? []).find((k) => k.kid === sig.kid && !k.retired);
   if (!entry) fail(`Unknown key ${sig.kid} for ${card.home}`);
-  // What the home signs (wayza-server homes.js cardClaims): the card's identity, in canonical JSON.
+  // What the home signs (wayza-server homes.js cardClaims, spec section 5): the card's identity, in canonical JSON.
+  // Every field the signature says it covers must be one this check rebuilds, so nothing covered is ever left out.
+  const covers = Array.isArray(sig.covers) ? sig.covers : [];
+  const unknown = covers.filter((c) => !CARD_COVERS.has(c));
+  if (unknown.length) fail(`The card's signature covers ${unknown.join(', ')}, which this version of @wayza/human can't check yet. Update it.`);
   const claims = { id: card.id, full_address: card.full_address, kind: card.kind, home: card.home,
     owner: card.owner ? card.owner.id || null : null, owner_status: card.owner ? card.owner.status || null : null };
   if (card.owner?.vouched_by) claims.vouched_by = { kind: card.owner.vouched_by.kind || null, name: card.owner.vouched_by.name || null };
@@ -569,13 +577,17 @@ export async function verifyCard(address, { home = 'https://wayza.com', fetch: f
   if (card.description) claims.description = { text: card.description.text || null, by: card.description.by || null };
   if (card.key_since) claims.key_since = card.key_since;
   if (card.owner?.private) claims.owner_private = true;
+  // The address's own keys, in the order the card lists them (signed since 4 Dec 2026, listed in covers as "keys").
+  if (covers.includes('keys')) {
+    claims.keys = (Array.isArray(card.keys) ? card.keys : []).map((k) => ({ kid: k?.kid || null, alg: k?.alg || null, x: k?.jwk?.x || null, retired: k?.retired || null }));
+  }
   let ok = false;
   try {
     const key = await crypto.subtle.importKey('jwk', { kty: 'OKP', crv: 'Ed25519', x: entry.jwk?.x }, { name: 'Ed25519' }, false, ['verify']);
     ok = await crypto.subtle.verify({ name: 'Ed25519' }, key, b64(sig.value), new TextEncoder().encode(canonical(claims)));
   } catch { ok = false; }
   if (!ok) fail(`The signature on ${card.full_address ?? a}'s card does not check out`);
-  return { card, verified: true, kid: sig.kid, covers: sig.covers ?? [] };
+  return { card, verified: true, kid: sig.kid, covers };
 }
 
 export async function verify(signedAnswer, { home = 'https://wayza.com', fetch: f = globalThis.fetch.bind(globalThis), insecure = false } = {}) {

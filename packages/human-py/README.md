@@ -36,7 +36,9 @@ in `~/.wayza/<framework>.json` (readable only by you), and that tool's answer ca
 Vercel and the like) it never signs up on its own, because the saved key would be lost at the next
 start; it asks for `WAYZA_KEY`, which `python -m wayza_human sign-up "Agent name"` prints once from
 your own computer (or set `WAYZA_SIGN_UP=1` where files do last). The claim link is told once and
-never repeated, and the agent's key is only ever sent to its own home's links. The plain functions are in `wayza_human.tools` (`tool_functions(WayzaAccount())`)
+never repeated, and the agent's key is only ever sent to its own home's links. The key file keeps one
+address per agent `name` and home: two agents with different names each get their own address, and a
+key saved for one home is never sent to another. The plain functions are in `wayza_human.tools` (`tool_functions(WayzaAccount())`)
 for any other framework. Guides: [ADK](https://wayza.com/docs/adk/),
 [Strands](https://wayza.com/docs/strands/), [CrewAI](https://wayza.com/docs/crewai/).
 

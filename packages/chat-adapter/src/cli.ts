@@ -72,6 +72,14 @@ async function main() {
   const saved = readEnv(path);
   const home = String(opts.home || process.env.WAYZA_HOME || saved.WAYZA_HOME || DEFAULT_HOME);
   const existing = process.env.WAYZA_KEY || saved.WAYZA_KEY;
+  // A key saved in the env file belongs to the home saved beside it (wayza.com when none is): never send it to another.
+  const trim = (h: string) => h.replace(/\/+$/, "");
+  const keyHome = String(saved.WAYZA_HOME || DEFAULT_HOME);
+  if (!process.env.WAYZA_KEY && saved.WAYZA_KEY && trim(keyHome) !== trim(home)) {
+    console.error(`The WAYZA_KEY in ${file} is for ${keyHome}, not ${home}, so it was not sent there.`);
+    console.error(`To give this bot an address on ${home}, use another env file (--env-file) or remove that key first.`);
+    process.exit(1);
+  }
 
   if (existing) {
     const me = await new WayzaClient({ home, key: existing }).whoami();
@@ -85,7 +93,9 @@ async function main() {
   const id = await new WayzaClient({ home }).signUp({ name, deployKey });
 
   const before = existsSync(path) ? readFileSync(path, "utf8") : "";
-  const line = `# This bot's Wayza key (${id.full_address}). Keep it secret; set the same value where the bot runs.\nWAYZA_KEY=${id.key}\n`;
+  // A home other than wayza.com is saved beside the key, so the key is only ever sent to its own home.
+  const homeLine = trim(home) !== trim(DEFAULT_HOME) && !saved.WAYZA_HOME ? `WAYZA_HOME=${home}\n` : "";
+  const line = `# This bot's Wayza key (${id.full_address}). Keep it secret; set the same value where the bot runs.\n${homeLine}WAYZA_KEY=${id.key}\n`;
   writeFileSync(path, `${before}${before && !before.endsWith("\n") ? "\n" : ""}${line}`, { mode: 0o600 });
   try {
     chmodSync(path, 0o600);
@@ -95,7 +105,7 @@ async function main() {
   if (!ignored(file)) console.log(`Warning: ${file} isn't in .gitignore. Add it, so the key is never committed.`);
   console.log(`
 Next:
-  1. Set WAYZA_KEY where the bot runs, with the value from ${file}.
+  1. Set WAYZA_KEY${homeLine ? " and WAYZA_HOME" : ""} where the bot runs, with the values from ${file}.
      On Vercel: vercel env add WAYZA_KEY production, or Settings, Environment Variables.
   2. Deploy.
   3. Open https://<your-app>/api/webhooks/wayza once in a browser. The bot subscribes to its messages and shows its address.

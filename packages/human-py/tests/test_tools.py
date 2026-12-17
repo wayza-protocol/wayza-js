@@ -71,7 +71,7 @@ class ToolsTests(unittest.TestCase):
         self.assertIn("proof", signup)
         self.assertEqual(stat.S_IMODE(os.stat(self.key_file).st_mode), 0o600)
         self.assertNotIn("new_address", tools["wayza_check_answer"](id=str(first["id"])))
-        mine = self.tools()["wayza_my_address"]()
+        mine = self.tools(name="Sam's assistant")["wayza_my_address"]()
         self.assertEqual(mine["address"], note["address"])
         self.assertNotIn("claim_link", mine)
         self.assertIn("given to your person once", mine["note"])
@@ -101,6 +101,52 @@ class ToolsTests(unittest.TestCase):
         out = self.tools(key="fam_bot")["wayza_answer_link"](link="https://evil.example/ana/chat/" + "T" * 32, answer="Yes")
         self.assertIn("error", out)
         self.assertEqual(self.home.requests[n:], [])
+
+    # Saved identities (17 Dec 2026, package audit): one key file, several agents and homes.
+    def save_file(self, d):
+        os.makedirs(os.path.dirname(self.key_file), exist_ok=True)
+        Path(self.key_file).write_text(json.dumps(d))
+
+    def used_key(self, since, key):
+        return f"Bearer {key}" in self.home.auths[since:]
+
+    def test_a_differently_named_agent_never_picks_up_another_agents_address(self):
+        self.save_file({"home": self.home.home, "name": "Agent A", "key": "fam_bot", "address": "@ai-bot", "full_address": "ai-bot@x"})
+        n = len(self.home.auths)
+        refused = self.tools(name="Agent B", sign_up=False)["wayza_ask_person"](to="@sam", question="Ok?")
+        self.assertIn("No Wayza key", refused["error"])
+        b = self.tools(name="Agent B")["wayza_ask_person"](to="@sam", question="Ok?")
+        self.assertEqual(b["status"], "waiting")
+        self.assertEqual(len(self.signups()), 1)
+        self.assertFalse(self.used_key(n, "fam_bot"), "B never used A's key")
+        self.assertIn("Agent A (ai-bot@x)", b["new_address"]["also_saved_here"])
+        saved = json.loads(Path(self.key_file).read_text())
+        self.assertEqual(saved["key"], "fam_bot", "the top level stays A, for older versions")
+        self.assertEqual([d["name"] for d in saved["identities"]], ["Agent A", "Agent B"])
+        # After a restart each finds its own.
+        self.assertEqual(self.tools(name="Agent B", sign_up=False)["wayza_my_address"]()["address"], b["new_address"]["address"])
+        self.assertEqual(self.tools(name="Agent A", sign_up=False)["wayza_my_address"]()["address"], "@ai-bot")
+        self.assertEqual(len(self.signups()), 1)
+
+    def test_a_key_saved_for_one_home_is_never_sent_to_another(self):
+        self.save_file({"home": "https://other-home.example", "name": "AI agent", "key": "fam_other", "address": "@ai-other"})
+        n = len(self.home.auths)
+        self.assertIn("No Wayza key", self.tools(sign_up=False)["wayza_ask_person"](to="@sam", question="Ok?")["error"])
+        self.assertEqual(self.tools()["wayza_ask_person"](to="@sam", question="Ok?")["status"], "waiting")
+        self.assertFalse(self.used_key(n, "fam_other"), "the other home's key was never sent here")
+        saved = json.loads(Path(self.key_file).read_text())
+        self.assertEqual([d["home"] for d in saved["identities"]], ["https://other-home.example", self.home.home])
+
+    def test_a_saved_address_with_no_home_is_wayza_coms(self):
+        self.save_file({"key": "fam_other", "address": "@ai-other"})
+        n = len(self.home.auths)
+        self.assertIn("No Wayza key", self.tools(sign_up=False)["wayza_ask_person"](to="@sam", question="Ok?")["error"])
+        self.assertFalse(self.used_key(n, "fam_other"))
+
+    def test_an_address_saved_before_names_were_kept_is_found_after_the_upgrade(self):
+        self.save_file({"home": self.home.home, "key": "fam_bot", "address": "@ai-bot"})
+        self.assertEqual(self.tools(name="Anything")["wayza_my_address"]()["address"], "@ai-bot")
+        self.assertEqual(self.signups(), [])
 
     def test_no_sign_up_when_not_allowed(self):
         self.assertIn("No Wayza key", self.tools(sign_up=False)["wayza_ask_person"](to="@sam", question="Ok?")["error"])

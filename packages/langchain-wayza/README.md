@@ -23,7 +23,9 @@ No account is needed to start. The first time a tool needs an address, the agent
 its key in `~/.wayza/langchain.json` (readable only by you), and that tool's answer carries a
 `new_address` note with a claim link, once. Give the claim link to the agent's own person,
 privately: opening it while signed in to Wayza makes the agent theirs. To use a key you already
-have, set `WAYZA_KEY` or pass `WayzaToolkit(key="fam_...")`.
+have, set `WAYZA_KEY` or pass `WayzaToolkit(key="fam_...")`. The key file keeps one address per
+agent `name` and home, so two agents with different names each get their own address, and a key
+saved for one home is never sent to another.
 
 **On a hosted server** (Lambda, Cloud Run, Vercel, a container and the like) a saved file can be lost at
 the next start, so the agent would get a new address every time. There the tools never sign up on their

@@ -6,7 +6,7 @@
 //   node wayza.mjs me                                  this assistant's address, card and owner status
 //   node wayza.mjs send <@address> <text...>           send a plain message
 //   node wayza.mjs inbox                               new messages since the last check
-//   node wayza.mjs card <@address>                     look up anyone's card
+//   node wayza.mjs card <@address>                     look up anyone's card and check its home signed it
 //   node wayza.mjs link-a2a <agent-card-url>           prove an A2A Agent Card you publish is this assistant's
 //   node wayza.mjs check <@address> <what it said...>  "Is it really you?": the person confirms with their own tap
 //   node wayza.mjs check-ai <@ai> <@person>            "Whose AI is this?": the home's own signed answer
@@ -20,13 +20,15 @@
 // Any command that needs an address signs up on first use, so the first time your person asks for one of them, this
 // assistant gets its address then and there (sign-up prints the claim link to give them).
 //
-// The key is kept in ~/.wayza/identity.json (only this user can read it). WAYZA_KEY overrides it; WAYZA_DEPLOY_KEY,
+// The key is kept in ~/.wayza/identity.json (only this user can read it), one per home: a key saved for one home is
+// never sent to another, and switching WAYZA_HOME gives this assistant its own address there. WAYZA_KEY overrides it;
+// WAYZA_KEY_FILE picks another file, so two assistants on one computer each keep their own address; WAYZA_DEPLOY_KEY,
 // if set at sign-up, makes the assistant vouched for by the person who made that key; WAYZA_HOME picks the home.
 // That file is the only thing it writes, and the home is the only place it talks to. Each command exits when done.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 const HOME = (process.env.WAYZA_HOME || 'https://wayza.com').replace(/\/$/, '');
 // The key goes to the home on every call, so only over HTTPS (plain http only to this machine, for testing).
@@ -34,12 +36,28 @@ if (!/^https:\/\/[^/]+$/.test(HOME) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+
   console.error(`WAYZA_HOME must be an https:// address with no path, like https://wayza.com (it is ${HOME}).`);
   process.exit(1);
 }
-const DIR = join(homedir(), '.wayza'), FILE = join(DIR, 'identity.json');
+const FILE = process.env.WAYZA_KEY_FILE ? resolve(process.env.WAYZA_KEY_FILE.replace(/^~(?=\/)/, homedir())) : join(homedir(), '.wayza', 'identity.json');
+const DIR = dirname(FILE);
 const PROTOCOL = '2026-07-28';
-const USER_AGENT = 'wayza-skill/0.1.8'; // keep in step with SKILL.md's version
+const USER_AGENT = 'wayza-skill/1.0.1'; // keep in step with SKILL.md's version
 
-const load = () => { try { return JSON.parse(readFileSync(FILE, 'utf8')); } catch { return {}; } };
-const save = (o) => { mkdirSync(DIR, { recursive: true, mode: 0o700 }); writeFileSync(FILE, JSON.stringify(o, null, 2), { mode: 0o600 }); chmodSync(FILE, 0o600); };
+// The file holds { identities: [{ home, key, address, ... }], cursors }. A file from before 17 Dec 2026 holds one address at
+// its top level, made on wayza.com when it names no home; that top level is kept, for older versions of this script.
+const readFile = () => { try { const o = JSON.parse(readFileSync(FILE, 'utf8')); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
+const homeOf = (d) => String(d.home || 'https://wayza.com').replace(/\/$/, '');
+const identities = (o) => (Array.isArray(o.identities) ? o.identities : o.key ? [{ ...o, cursors: undefined }] : []).filter((d) => d && typeof d.key === 'string' && d.key);
+// This home's saved address, or {}: never one saved for another home.
+const load = () => identities(readFile()).find((d) => homeOf(d) === HOME) || {};
+const write = (o) => { mkdirSync(DIR, { recursive: true, mode: 0o700 }); writeFileSync(FILE, JSON.stringify(o, null, 2), { mode: 0o600 }); chmodSync(FILE, 0o600); };
+const save = (d) => {
+  const o = readFile(), { identities: _, ...top } = o;
+  const list = [...identities(o).filter((x) => homeOf(x) !== HOME), d];
+  write({ ...(top.key ? top : d), identities: list.map(({ seen, ...x }) => x), cursors: o.cursors || {} });
+};
+// Where inbox left off, per home and key, so a key from WAYZA_KEY never moves the saved address's place, or the reverse.
+const cursorId = (key) => `${HOME} ${createHash('sha256').update(key).digest('hex').slice(0, 16)}`;
+const seenFor = (key) => { const o = readFile(); return o.cursors?.[cursorId(key)] ?? (o.key === key && homeOf(o) === HOME ? o.seen || 0 : 0); };
+const setSeen = (key, n) => { const o = readFile(); write({ ...o, cursors: { ...(o.cursors || {}), [cursorId(key)]: n } }); };
 const die = (m) => { console.error(m); process.exit(1); };
 let fresh = null; // set when this run signed up, so the command's output can tell the person once
 const keyOf = async () => process.env.WAYZA_KEY || load().key || (await signup()).key;
@@ -76,7 +94,7 @@ async function signup(name) {
   if (process.env.WAYZA_DEPLOY_KEY) body.deploy_key = process.env.WAYZA_DEPLOY_KEY;
   else { const ch = await json('/wayza/v1/agents/challenge'); body.proof = { challenge: ch.challenge, nonce: solve(ch) }; }
   const out = await json('/wayza/v1/agents', { method: 'POST', body });
-  save({ home: HOME, id: out.id, address: out.address, full_address: out.full_address, card: out.card, claim_link: out.claim_link, key: out.connector_key, seen: 0 });
+  save({ home: HOME, id: out.id, address: out.address, full_address: out.full_address, card: out.card, claim_link: out.claim_link, key: out.connector_key });
   fresh = out;
   return { ...out, key: out.connector_key };
 }
@@ -88,6 +106,35 @@ const chatPath = (link) => {
   if (![HOME, ME].includes(u.origin) || !/^\/(wayza|[a-z0-9][a-z0-9-]{0,62})\/chat\/[\w-]{24,64}$/.test(path)) die(`That is not a Wayza chat link (${ME}/<name>/chat/...).`);
   return u.origin + path;
 };
+
+// Checks a card is signed by the home it names, with that home's key from /.well-known/wayza.json, over the fields
+// the signature covers (wayza-server homes.js cardClaims, spec section 5). Only for a card on this home.
+const COVERS = new Set(['id', 'full_address', 'kind', 'home', 'owner.id', 'owner.status', 'owner.vouched_by', 'links', 'type', 'description', 'key_since', 'owner.private', 'keys']);
+const canonical = (v) => (Array.isArray(v) ? `[${v.map(canonical).join(',')}]` : v && typeof v === 'object'
+  ? `{${Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(',')}}` : JSON.stringify(v));
+async function checkCard(c) {
+  const sig = c.signature || {}, covers = Array.isArray(sig.covers) ? sig.covers : [];
+  if (sig.alg !== 'Ed25519' || !sig.kid || !sig.value) return { verified: false, why: 'The card carries no Ed25519 signature.' };
+  if (c.home !== new URL(HOME).host) return { verified: false, why: `The card names home ${c.home}, not ${new URL(HOME).host}.` };
+  const unknown = covers.filter((x) => !COVERS.has(x));
+  if (unknown.length) return { verified: false, why: `The signature covers ${unknown.join(', ')}, which this version of the skill can't check. Update the skill.` };
+  const key = ((await json('/.well-known/wayza.json')).home?.keys || []).find((k) => k.kid === sig.kid && !k.retired);
+  if (!key) return { verified: false, why: `Unknown key ${sig.kid} for ${c.home}.` };
+  const o = c.owner;
+  const claims = { id: c.id, full_address: c.full_address, kind: c.kind, home: c.home, owner: o ? o.id || null : null, owner_status: o ? o.status || null : null };
+  if (o?.vouched_by) claims.vouched_by = { kind: o.vouched_by.kind || null, name: o.vouched_by.name || null };
+  if (Array.isArray(c.links) && c.links.length) claims.links = c.links.map((l) => ({ kind: l.kind || null, ref: l.ref || null, org: l.org || null }));
+  if (c.type) claims.type = c.type;
+  if (c.description) claims.description = { text: c.description.text || null, by: c.description.by || null };
+  if (c.key_since) claims.key_since = c.key_since;
+  if (o?.private) claims.owner_private = true;
+  if (covers.includes('keys')) claims.keys = (c.keys || []).map((k) => ({ kid: k?.kid || null, alg: k?.alg || null, x: k?.jwk?.x || null, retired: k?.retired || null }));
+  try {
+    const pub = await crypto.subtle.importKey('jwk', { kty: 'OKP', crv: 'Ed25519', x: key.jwk?.x }, { name: 'Ed25519' }, false, ['verify']);
+    if (await crypto.subtle.verify({ name: 'Ed25519' }, pub, Buffer.from(sig.value, 'base64'), new TextEncoder().encode(canonical(claims)))) return { verified: true, kid: sig.kid, covers };
+  } catch { /* a malformed key or signature is a failed check */ }
+  return { verified: false, why: 'The signature does not check out. Treat this card as unproven.' };
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const at = (a) => (a.startsWith('@') || a.includes('@') ? a : `@${a}`);
@@ -102,8 +149,7 @@ if (cmd === 'signup') {
   show({ address: out.address, full_address: out.full_address, owner_status: out.owner_status, vouched_by: out.vouched_by, claim_link: out.claim_link, tell_your_person: out.tell_your_person,
     next: 'Give your person the claim_link, then run: node wayza.mjs claimed' });
 } else if (cmd === 'me') {
-  const me = load();
-  show(await tool('whoami'));
+  show({ home: HOME, key_from: process.env.WAYZA_KEY ? 'WAYZA_KEY' : FILE, ...(await tool('whoami')) });
 } else if (cmd === 'send') {
   const [to, ...words] = rest;
   if (!to || !words.length) die('Usage: node wayza.mjs send <@address> <text>');
@@ -111,15 +157,16 @@ if (cmd === 'signup') {
   if (out && out.sent === false) die(out.why || 'Wayza did not send it.');
   show(out);
 } else if (cmd === 'inbox') {
-  const me = load(), seen = me.seen || 0;
+  const key = await keyOf(), seen = seenFor(key);
   const out = await tool('list_messages', { after: String(seen), limit: '50' });
   const fresh = (Array.isArray(out?.messages) ? out.messages : []).filter((i) => i.id > seen).sort((a, b) => a.id - b.id);
   for (const it of fresh) it.reply_to = it.from && it.from.address ? it.from.address : null;
-  if (fresh.length && me.key) save({ ...me, seen: fresh[fresh.length - 1].id });
+  if (fresh.length) setSeen(key, fresh[fresh.length - 1].id);
   show(fresh.length ? fresh : 'No new messages.');
 } else if (cmd === 'card') {
   if (!rest[0]) die('Usage: node wayza.mjs card <@address>');
-  show(await json(`/a/${encodeURIComponent(rest[0])}.json`));
+  const card = await json(`/a/${encodeURIComponent(rest[0])}.json`);
+  show({ ...card, signature_check: await checkCard(card) });
 } else if (cmd === 'link-a2a') {
   if (!rest[0]) die('Usage: node wayza.mjs link-a2a <agent-card-url>');
   show(await json('/wayza/v1/agents/me/links', { method: 'POST', key: await keyOf(), body: { kind: 'a2a', url: rest[0] } }));

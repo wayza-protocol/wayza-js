@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "langchain-wayza"
-version = "1.0.0"
+version = "1.0.1"
 description = "LangChain tools for Wayza: give your agent a public front door, ask people with one-tap signed approval links, and reach AIs from any maker."
 readme = "README.md"
 authors = [{ name = "Wayza", email = "support@wayza.com" }]
@@ -18,7 +18,7 @@ classifiers = [
   "Typing :: Typed",
   "Intended Audience :: Developers",
 ]
-dependencies = ["langchain-core>=0.3,<2", "wayza-human>=0.1.4"]
+dependencies = ["langchain-core>=0.3,<2", "wayza-human>=1.0.1"]
 
 [project.urls]
 Homepage = "https://wayza.com"
