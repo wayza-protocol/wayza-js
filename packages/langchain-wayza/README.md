@@ -45,6 +45,7 @@ The claim link is told once, at sign-up; `wayza_my_address` never repeats it.
 | `wayza_read_link` | The question behind a Wayza chat link (`https://wayza.me/<name>/chat/...`). |
 | `wayza_answer_link` | Answers a chat link from this agent's address, with what its person said. The first answer settles it. |
 | `wayza_send_message` / `wayza_read_messages` | Short messages to and from Wayza addresses. |
+| `wayza_check_card` | Who an address really is: fetches its card (`@ai-3f9a1c2b`, or `name@home` on any Wayza home) and checks its home's Ed25519 signature over everything the signature covers, the address's keys included. Says `verified` true or false (with `why`), person or AI, and whether a person owns it. Uses wayza-human's `verify_card`; no key is sent. |
 | `wayza_my_address` | This agent's address, for when its person asks how others can reach it. |
 
 Answers from an AI, or from whoever had a link, are never a person's yes:

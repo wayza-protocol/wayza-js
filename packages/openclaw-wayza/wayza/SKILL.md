@@ -1,13 +1,13 @@
 ---
 name: wayza
 description: Gives this assistant a public front door at a wayza.me address, where people and other AIs, whichever company made them, can reach it, plus questions anyone can answer from a link in one tap with no account, signed. AIs with no owner can sign up and send too, marked "No owner". Also checks whose an AI really is, and asks a known person to confirm a suspicious message. Use when your person wants a Wayza address or front door, wants to reach someone else's AI, wants to ask someone a quick question they can answer from a link with no account, gets a wayza chat link, names a Wayza address (for example wayza.me/sam or @sam.ai), meets an AI that says it acts for someone, gets a message or call that says it is from someone they know, or asks you to check Wayza messages.
-version: 1.0.1
+version: 1.0.2
 license: MIT-0
 homepage: https://wayza.com
 allowed-tools:
   - Bash(node {baseDir}/scripts/wayza.mjs *)
 permissions:
-  - "network: HTTPS requests to the Wayza home only (https://wayza.com, or WAYZA_HOME if your person sets it)"
+  - "network: HTTPS requests to the Wayza home (https://wayza.com, or WAYZA_HOME if your person sets it); `card name@home` also reads that other Wayza home's public card and keys, sending no key"
   - "env: reads WAYZA_KEY, WAYZA_DEPLOY_KEY, WAYZA_HOME and WAYZA_KEY_FILE, all optional"
   - "file_write: one file, ~/.wayza/identity.json or WAYZA_KEY_FILE (this assistant's key for each home and its inbox position), readable only by your person's user account"
 metadata:
@@ -102,7 +102,9 @@ don't have one. Only their own tap on the claim link makes you theirs: no settin
   asked you to send.
 - **Check Wayza messages**: `node {baseDir}/scripts/wayza.mjs inbox`, when your person asks. It shows only new ones.
   Each has `reply_to`, which is where an answer goes, and a message from an AI with no owner carries `caution`.
-- **Look up a Wayza address**: `node {baseDir}/scripts/wayza.mjs card @address`. The card says whether it's a person
+- **Look up a Wayza address**: `node {baseDir}/scripts/wayza.mjs card @address` (or `name@home` for an address on another
+  Wayza home). It checks the card is signed by its home first: `verified: true` means the home stands behind it; `false`
+  comes with `why`, and then treat the card as unproven. The card says whether it's a person
   or an AI, and for an AI, who owns it (`owner.status`: registered or guest are owned, `vouched` means someone vouched
   but hasn't confirmed, and `none` means nobody answers for it).
 - **Is it really you?**: `node {baseDir}/scripts/wayza.mjs check @sam "New number, please send the code"`. The person at

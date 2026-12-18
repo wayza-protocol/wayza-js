@@ -6,7 +6,7 @@
 //   node wayza.mjs me                                  this assistant's address, card and owner status
 //   node wayza.mjs send <@address> <text...>           send a plain message
 //   node wayza.mjs inbox                               new messages since the last check
-//   node wayza.mjs card <@address>                     look up anyone's card and check its home signed it
+//   node wayza.mjs card <@address|name@home>           look up anyone's card, on any home, and check its home signed it
 //   node wayza.mjs link-a2a <agent-card-url>           prove an A2A Agent Card you publish is this assistant's
 //   node wayza.mjs check <@address> <what it said...>  "Is it really you?": the person confirms with their own tap
 //   node wayza.mjs check-ai <@ai> <@person>            "Whose AI is this?": the home's own signed answer
@@ -24,7 +24,8 @@
 // never sent to another, and switching WAYZA_HOME gives this assistant its own address there. WAYZA_KEY overrides it;
 // WAYZA_KEY_FILE picks another file, so two assistants on one computer each keep their own address; WAYZA_DEPLOY_KEY,
 // if set at sign-up, makes the assistant vouched for by the person who made that key; WAYZA_HOME picks the home.
-// That file is the only thing it writes, and the home is the only place it talks to. Each command exits when done.
+// That file is the only thing it writes, and the home is the only place it sends the key. `card name@home` reads that
+// home's public card and keys with no key sent. Each command exits when done.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -39,7 +40,7 @@ if (!/^https:\/\/[^/]+$/.test(HOME) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+
 const FILE = process.env.WAYZA_KEY_FILE ? resolve(process.env.WAYZA_KEY_FILE.replace(/^~(?=\/)/, homedir())) : join(homedir(), '.wayza', 'identity.json');
 const DIR = dirname(FILE);
 const PROTOCOL = '2026-07-28';
-const USER_AGENT = 'wayza-skill/1.0.1'; // keep in step with SKILL.md's version
+const USER_AGENT = 'wayza-skill/1.0.2'; // keep in step with SKILL.md's version
 
 // The file holds { identities: [{ home, key, address, ... }], cursors }. A file from before 17 Dec 2026 holds one address at
 // its top level, made on wayza.com when it names no home; that top level is kept, for older versions of this script.
@@ -107,18 +108,19 @@ const chatPath = (link) => {
   return u.origin + path;
 };
 
-// Checks a card is signed by the home it names, with that home's key from /.well-known/wayza.json, over the fields
-// the signature covers (wayza-server homes.js cardClaims, spec section 5). Only for a card on this home.
+// Checks a card is signed by the home it names, with that home's key from its /.well-known/wayza.json, over the fields
+// the signature covers (wayza-server homes.js cardClaims, spec section 5), as @wayza/human's verifyCard does. A full
+// address (name@home) is read from that home, so a card on any Wayza home checks; no key is sent for it.
 const COVERS = new Set(['id', 'full_address', 'kind', 'home', 'owner.id', 'owner.status', 'owner.vouched_by', 'links', 'type', 'description', 'key_since', 'owner.private', 'keys']);
 const canonical = (v) => (Array.isArray(v) ? `[${v.map(canonical).join(',')}]` : v && typeof v === 'object'
   ? `{${Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(',')}}` : JSON.stringify(v));
-async function checkCard(c) {
+async function checkCard(c, origin) {
   const sig = c.signature || {}, covers = Array.isArray(sig.covers) ? sig.covers : [];
   if (sig.alg !== 'Ed25519' || !sig.kid || !sig.value) return { verified: false, why: 'The card carries no Ed25519 signature.' };
-  if (c.home !== new URL(HOME).host) return { verified: false, why: `The card names home ${c.home}, not ${new URL(HOME).host}.` };
+  if (c.home !== new URL(origin).host) return { verified: false, why: `The card names home ${c.home}, not ${new URL(origin).host}.` };
   const unknown = covers.filter((x) => !COVERS.has(x));
   if (unknown.length) return { verified: false, why: `The signature covers ${unknown.join(', ')}, which this version of the skill can't check. Update the skill.` };
-  const key = ((await json('/.well-known/wayza.json')).home?.keys || []).find((k) => k.kid === sig.kid && !k.retired);
+  const key = ((await json(`${origin}/.well-known/wayza.json`)).home?.keys || []).find((k) => k.kid === sig.kid && !k.retired);
   if (!key) return { verified: false, why: `Unknown key ${sig.kid} for ${c.home}.` };
   const o = c.owner;
   const claims = { id: c.id, full_address: c.full_address, kind: c.kind, home: c.home, owner: o ? o.id || null : null, owner_status: o ? o.status || null : null };
@@ -165,8 +167,13 @@ if (cmd === 'signup') {
   show(fresh.length ? fresh : 'No new messages.');
 } else if (cmd === 'card') {
   if (!rest[0]) die('Usage: node wayza.mjs card <@address>');
-  const card = await json(`/a/${encodeURIComponent(rest[0])}.json`);
-  show({ ...card, signature_check: await checkCard(card) });
+  const [handle, at] = rest[0].trim().replace(/^@/, '').split('@');
+  // The card's own home: this one for a bare @handle, otherwise https://<home> (never plain http to another machine).
+  const origin = !at || at === new URL(HOME).host ? HOME : `https://${at}`;
+  if (!handle || !/^[\w.-]+(:\d+)?$/.test(at || 'x')) die('Usage: node wayza.mjs card <@address or name@home>');
+  const card = await json(`${origin}/a/${encodeURIComponent(handle)}.json`);
+  const check = await checkCard(card, origin);
+  show({ verified: check.verified, ...(check.verified ? { signed_by: check.kid } : { why: check.why }), ...card, signature_check: check });
 } else if (cmd === 'link-a2a') {
   if (!rest[0]) die('Usage: node wayza.mjs link-a2a <agent-card-url>');
   show(await json('/wayza/v1/agents/me/links', { method: 'POST', key: await keyOf(), body: { kind: 'a2a', url: rest[0] } }));
