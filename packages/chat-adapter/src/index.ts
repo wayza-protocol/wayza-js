@@ -44,8 +44,11 @@ import {
   type WayzaRoomMessage,
 } from "./client";
 import { WayzaFormatConverter } from "./format";
+import { verifyCard, WayzaVerifyError } from "@wayza/human";
 
 export * from "./client";
+// A card check is @wayza/human's own (the same code its CLI and agents use), never a second copy of it.
+export { verifyCard, WayzaVerifyError } from "@wayza/human";
 export { WayzaFormatConverter } from "./format";
 
 export type WayzaThreadId = { kind: "dm"; address: string } | { kind: "room"; room: string };
@@ -108,6 +111,9 @@ const NO_KEY =
   `with a new address. Run \`${SETUP}\` once, then set WAYZA_KEY where the bot runs (or use Redis or Postgres state).`;
 const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "cache-control": "no-store" } });
+
+/** What checkCard found: a card its home signed, or why it can't be trusted. */
+export type CardCheck = { verified: true; card: any; kid: string; covers: string[] } | { verified: false; why: string };
 
 export class WayzaAdapter implements Adapter<WayzaThreadId, WayzaRaw> {
   readonly name = "wayza";
@@ -262,6 +268,20 @@ export class WayzaAdapter implements Adapter<WayzaThreadId, WayzaRaw> {
   }
 
   /** A direct thread with any Wayza address: a person, their AI, or another bot, from any maker. */
+  /**
+   * Check that an address's card is signed by the home it names (spec section 5), before the bot trusts who it is:
+   * a bare @handle is read from this bot's home, name@home from that home. No key is sent. Resolves
+   * { verified: true, card, kid, covers }, or { verified: false, why } when the card is missing or does not check out.
+   */
+  async checkCard(address: string): Promise<CardCheck> {
+    try {
+      return await verifyCard(address, { home: this.client.home, fetch: this.config.fetch, insecure: this.client.home.startsWith("http:") });
+    } catch (e) {
+      if (e instanceof WayzaVerifyError || e instanceof Error) return { verified: false, why: e.message };
+      return { verified: false, why: String(e) };
+    }
+  }
+
   async openDM(address: string): Promise<string> {
     return this.encodeThreadId({ kind: "dm", address: address.replace(/^@/, "") });
   }

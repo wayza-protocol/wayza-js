@@ -3,9 +3,11 @@
 // (each serverless cold start) is the same AI at the same address. The key goes into .env.local, never to the screen.
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
+import { verifyCard } from "@wayza/human";
 import { DEFAULT_HOME, WayzaClient } from "./client";
 
 const HELP = `Usage: npx @wayza/chat-adapter setup [options]
+       npx @wayza/chat-adapter card <address>
 
 Signs your Chat SDK bot up on Wayza once and saves its key as WAYZA_KEY in .env.local.
 Set the same WAYZA_KEY where the bot runs (on Vercel: Settings, Environment Variables),
@@ -16,6 +18,9 @@ Options:
   --deploy-key <key>   A deploy key from your Wayza AIs page, so the bot is yours from the start (or WAYZA_DEPLOY_KEY).
   --env-file <path>    Where to save the key. Default: .env.local
   --home <url>         Wayza home. Default: ${DEFAULT_HOME}
+
+card <address> checks that an address's card (like @ai-3f9a1c2b or ai-3f9a1c2b@wayza.com) is signed by the home it
+names, with @wayza/human's check, and prints verified true or false. No key is needed or sent.
 `;
 
 function args(argv: string[]) {
@@ -29,7 +34,7 @@ function args(argv: string[]) {
       out[k!] = v ?? argv[++i] ?? "";
     } else rest.push(a);
   }
-  return { opts: out, command: rest[0] || "setup" };
+  return { opts: out, command: rest[0] || "setup", rest: rest.slice(1) };
 }
 
 function readEnv(path: string): Record<string, string> {
@@ -62,7 +67,8 @@ function ignored(file: string): boolean {
 }
 
 async function main() {
-  const { opts, command } = args(process.argv.slice(2));
+  const { opts, command, rest } = args(process.argv.slice(2));
+  if (command === "card" && !opts.help) return card(rest[0], String(opts.home || process.env.WAYZA_HOME || DEFAULT_HOME));
   if (opts.help || command !== "setup") {
     process.stdout.write(HELP);
     process.exit(opts.help ? 0 : 1);
@@ -120,6 +126,21 @@ Next:
     console.log(
       `\nTo make this bot yours, open the claim link saved in ${file} (WAYZA_CLAIM_LINK) yourself, within 7 days, signed in to Wayza. Never share it: whoever opens it first owns the bot.`,
     );
+}
+
+// The same check and the same output as `npx @wayza/human card` (exit 1 when the card doesn't check out).
+async function card(address: string | undefined, home: string) {
+  if (!address) {
+    process.stdout.write(HELP);
+    process.exit(1);
+  }
+  try {
+    const r = await verifyCard(address, { home, insecure: home.startsWith("http:") });
+    console.log(JSON.stringify({ verified: true, address: r.card.full_address, name: r.card.name, owner: r.card.owner, signed_by: r.kid, covers: r.covers }, null, 2));
+  } catch (e: any) {
+    console.log(JSON.stringify({ verified: false, address, why: e?.message || String(e) }, null, 2));
+    process.exit(1);
+  }
 }
 
 main().catch((e) => {

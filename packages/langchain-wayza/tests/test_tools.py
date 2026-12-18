@@ -45,7 +45,7 @@ class ToolkitTests(unittest.TestCase):
     def test_the_tools(self):
         self.assertEqual(sorted(self.tools(key="fam_bot")), [
             "wayza_answer_link", "wayza_ask_by_link", "wayza_ask_person", "wayza_check_answer",
-            "wayza_my_address", "wayza_read_link", "wayza_read_messages", "wayza_send_message"])
+            "wayza_check_card", "wayza_my_address", "wayza_read_link", "wayza_read_messages", "wayza_send_message"])
 
     def test_first_use_signs_up_saves_the_key_privately_and_tells_the_person_once(self):
         tools = self.tools(name="Sam's assistant")
@@ -129,3 +129,53 @@ class ToolkitTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CheckCardTests(unittest.TestCase):
+    """wayza_check_card uses wayza-human's own verify_card, against cards wayza-server's signCard signed
+    (human-py/tests/fixtures/cards.json, from human-js/scripts/card-fixtures.cjs)."""
+
+    def setUp(self):
+        import wayza_human._verify as v
+        self.v, self.real = v, v._get_json
+        self.fx = json.loads((HERE.parent.parent / "human-py" / "tests" / "fixtures" / "cards.json").read_text())
+        self.served = {}
+        v._get_json = lambda url, *a, **k: self.served.get(url)
+        self.dir = tempfile.TemporaryDirectory()
+        self.tools = {t.name: t for t in WayzaToolkit(key="fam_bot", key_file=os.path.join(self.dir.name, "k.json")).get_tools()}
+
+    def tearDown(self):
+        self.v._get_json = self.real
+        self.dir.cleanup()
+
+    def serve(self, card, home=None, host="home.test", handle="ai-1"):
+        self.served = {f"https://{host}/a/{handle}.json": card,
+                       f"https://{host}/.well-known/wayza.json": {"home": home or self.fx["home"]}}
+
+    def check(self, address):
+        return json.loads(self.tools["wayza_check_card"].invoke({"address": address}))
+
+    def test_wayza_guides_real_card_checks_out(self):
+        card = self.fx["live"]["card"]
+        self.serve(card, {"keys": self.fx["live"]["home"]["keys"]}, "wayza.com", card["address"].lstrip("@"))
+        out = self.check(card["address"])
+        self.assertTrue(out["verified"])
+        self.assertEqual(out["covers"], card["signature"]["covers"])
+
+    def test_every_server_signed_card_checks_out_on_its_own_home(self):
+        for name, card in self.fx["cards"].items():
+            self.serve(card)
+            out = self.check("ai-1@home.test")
+            self.assertTrue(out["verified"], name)
+            self.assertEqual(out["signed_by"], self.fx["home"]["keys"][0]["kid"])
+
+    def test_a_changed_card_or_no_card_is_unproven(self):
+        import copy
+        card = copy.deepcopy(self.fx["cards"]["plain"])
+        card["owner"] = {"status": "claimed", "id": "wz_someone"}
+        self.serve(card)
+        out = self.check("ai-1@home.test")
+        self.assertFalse(out["verified"])
+        self.assertIn("does not check out", out["why"])
+        self.serve(None)
+        self.assertFalse(self.check("ai-1@home.test")["verified"])
